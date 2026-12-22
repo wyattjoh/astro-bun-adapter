@@ -19,6 +19,15 @@
 
 * add on-demand ISR cache expiration API ([a659f5c](https://github.com/wyattjoh/astro-bun-adapter/commit/a659f5c6974590105403209ff05626c14422fd34))
 
+## [2.1.2](https://github.com/wyattjoh/astro-bun-adapter/compare/astro-bun-adapter-v2.1.1...astro-bun-adapter-v2.1.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **isr:** keep serving after a failed render ([083aef9](https://github.com/wyattjoh/astro-bun-adapter/commit/083aef92a23eefa4acf2917c68cd967731daafa3))
+* respect `session: false` in the Astro config ([2ed470e](https://github.com/wyattjoh/astro-bun-adapter/commit/2ed470ecf6b7842cff894ef5388148fe52ab5ed7))
+* return 400 for malformed request URLs ([58b906b](https://github.com/wyattjoh/astro-bun-adapter/commit/58b906b2d329e4dd20b898d659dcf079b342fd5b))
+
 ## [2.1.1](https://github.com/wyattjoh/astro-bun-adapter/compare/astro-bun-adapter-v2.1.0...astro-bun-adapter-v2.1.1) (2026-07-21)
 
 
