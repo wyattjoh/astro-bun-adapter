@@ -131,9 +131,10 @@ export default function bun(
                   : "astro/assets/endpoint/node"),
             },
           },
-          session: {
-            driver: currentConfig.session?.driver ?? "fs-lite",
-          },
+          session:
+            currentConfig.session === false
+              ? false
+              : { driver: currentConfig.session?.driver ?? "fs-lite" },
           vite: {
             plugins: [configPlugin],
           },
