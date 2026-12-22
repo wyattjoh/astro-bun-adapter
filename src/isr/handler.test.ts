@@ -415,4 +415,45 @@ describe("createISRHandler", () => {
     // No additional handler calls.
     expect(handler).toHaveBeenCalledTimes(2);
   });
+
+  test("failed renders do not leave an unhandled rejection", async () => {
+    // Bun's test runner reports any unhandled rejection as an error and fails
+    // the run, so there is nothing to assert on beyond the responses.
+    let calls = 0;
+    const isr = createISRHandler({
+      origin: async () => {
+        calls++;
+        // First render rejects outright, second one fails mid-stream.
+        if (calls === 1) throw new Error("render failed");
+        if (calls === 2) {
+          return new Response(
+            new ReadableStream({
+              pull(controller) {
+                controller.error(new Error("stream failed"));
+              },
+            })
+          );
+        }
+        return new Response("recovered");
+      },
+      maxByteSize: 1024 * 1024,
+      cacheDir: testCacheDir(),
+      buildId: BUILD_ID,
+      preFillMemoryCache: false,
+      imageEndpointRoute: "/_image",
+    });
+
+    await expect(isr(request("/page"), "/page")).rejects.toThrow(
+      "render failed"
+    );
+    await Bun.sleep(10);
+
+    const broken = await isr(request("/page"), "/page");
+    await expect(broken.text()).rejects.toThrow("stream failed");
+    await Bun.sleep(10);
+
+    // The in-flight entry was cleaned up, so the next request renders again.
+    const res = await isr(request("/page"), "/page");
+    expect(await res.text()).toBe("recovered");
+  });
 });

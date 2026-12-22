@@ -198,7 +198,9 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
         imageEndpointRoute
       );
       inflight.set(cacheKey, result.entry);
-      result.entry.finally(() => inflight.delete(cacheKey));
+      // The first caller sees a failed render through `streaming`. Swallow it
+      // here, otherwise the unhandled rejection takes the whole process down.
+      result.entry.catch(() => {}).finally(() => inflight.delete(cacheKey));
 
       // First caller gets the streaming response.
       return result.streaming;
