@@ -145,8 +145,16 @@ Bun.serve({
   port,
   hostname: host,
   async fetch(request, server) {
-    const url = new URL(request.url);
-    const pathname = decodeURIComponent(url.pathname);
+    // Both calls throw on malformed input: `new URL()` when the Host header
+    // yields an invalid URL, `decodeURIComponent()` on a bad percent-encoding.
+    let url: URL;
+    let pathname: string;
+    try {
+      url = new URL(request.url);
+      pathname = decodeURIComponent(url.pathname);
+    } catch {
+      return new Response("Bad Request", { status: 400 });
+    }
 
     if (request.method === "GET" || request.method === "HEAD") {
       const meta = staticManifest.get(pathname);

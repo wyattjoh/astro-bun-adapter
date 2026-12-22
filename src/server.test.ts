@@ -262,3 +262,47 @@ describe("server module", () => {
     );
   });
 });
+
+// ---------------------------------------------------------------------------
+// Tests for malformed request URLs
+// ---------------------------------------------------------------------------
+
+describe("malformed request URLs", () => {
+  const server = { requestIP: () => null };
+  const fetchHandler = (request: Request) =>
+    (
+      capturedServeConfig as unknown as {
+        fetch: (req: Request, srv: typeof server) => Promise<Response>;
+      }
+    ).fetch(request, server);
+
+  for (const method of ["GET", "HEAD", "POST"]) {
+    for (const path of ["/%E0%A4%A", "/%", "/%ff", "/_server-islands/%ZZ"]) {
+      test(`returns 400 for ${method} ${path}`, async () => {
+        const response = await fetchHandler(
+          new Request(`http://localhost${path}`, { method })
+        );
+        expect(response.status).toBe(400);
+      });
+    }
+  }
+
+  test("returns 400 when the Host header yields an invalid URL", async () => {
+    // Bun builds `request.url` from the raw Host header, so it is not
+    // guaranteed to parse. `new Request()` would reject it, hence the stub.
+    const response = await fetchHandler({
+      url: "http://a b/",
+      method: "GET",
+      headers: new Headers(),
+    } as Request);
+    expect(response.status).toBe(400);
+  });
+
+  test("still renders valid percent-encoded paths", async () => {
+    const response = await fetchHandler(
+      new Request("http://localhost/caf%C3%A9%20menu")
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("rendered");
+  });
+});
