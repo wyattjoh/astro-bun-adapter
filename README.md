@@ -87,6 +87,8 @@ adapter: bun({
 - ISR responses include an `x-astro-cache` header: `HIT`, `STALE`, `MISS`, or `BYPASS`.
 - **Known limitation:** `Astro.clientAddress` is not available during ISR cache miss renders. It works for non-ISR requests and server island bypass requests.
 
+If a background render fails, ISR keeps serving the previous entry within its stale window. A later request can retry the refresh. Enable the ISR debug namespace to inspect refresh errors.
+
 ### On-Demand Cache Expiration (Experimental)
 
 > **Note:** This API is unstable and experimental. The function names and behavior may change in a future release without following semver.
