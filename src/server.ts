@@ -92,12 +92,15 @@ const serverIslandsPrefix = computeServerIslandsPrefix(base);
 const imageEndpointPath = computeImageEndpointPath(base, imageEndpointRoute);
 
 /** SSR request handler. */
-export const handler = async (request: Request): Promise<Response> => {
-  const routeData = app.match(request);
-  if (!routeData) {
-    return app.render(request, { addCookieHeader: true });
-  }
-  return app.render(request, { addCookieHeader: true, routeData });
+export const handler = async (
+  request: Request,
+  clientAddress?: string
+): Promise<Response> => {
+  return app.render(request, {
+    addCookieHeader: true,
+    routeData: app.match(request),
+    clientAddress,
+  });
 };
 
 export default handler;
@@ -206,7 +209,7 @@ Bun.serve({
     const cacheKey = pathname.startsWith(imageEndpointPath)
       ? buildImageCacheKey(pathname, url.searchParams)
       : pathname;
-    return isr(request, cacheKey);
+    return isr(request, cacheKey, clientAddress);
   },
 });
 

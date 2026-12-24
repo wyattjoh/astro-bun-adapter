@@ -117,7 +117,7 @@ function renderToEntry(
 
 /** Options for creating an ISR handler. */
 interface ISRHandlerOptions {
-  origin: (request: Request) => Promise<Response>;
+  origin: (request: Request, clientAddress?: string) => Promise<Response>;
   maxByteSize: number;
   cacheDir: string;
   buildId: string;
@@ -128,7 +128,7 @@ interface ISRHandlerOptions {
 /** Create an ISR handler with LRU caching, stale-while-revalidate, and request coalescing. */
 export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
   const {
-    origin,
+    origin: render,
     maxByteSize,
     cacheDir,
     buildId,
@@ -144,7 +144,9 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
   const revalidating = new Set<string>();
   const inflight = new Map<string, Promise<ISRCacheEntry | undefined>>();
 
-  const handler = (async (request, cacheKey) => {
+  const handler = (async (request, cacheKey, clientAddress) => {
+    // The address belongs to this caller, even if a refresh clones the request.
+    const origin = (req: Request) => render(req, clientAddress);
     const entry = await cache.get(cacheKey);
     if (entry) {
       const elapsed = Date.now() - entry.cachedAt;
