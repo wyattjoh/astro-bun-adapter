@@ -171,8 +171,12 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
             "STALE",
             imageEndpointRoute
           );
-          result.entry
-            .catch(() => {})
+          // No foreground caller awaits the streaming branch during refresh.
+          // An origin failure rejects both promises.
+          Promise.all([result.streaming, result.entry])
+            .catch((error: unknown) =>
+              log("ISR revalidation failed for %s: %O", cacheKey, error)
+            )
             .finally(() => revalidating.delete(cacheKey));
         }
         return responseFromEntry(entry, "STALE");
