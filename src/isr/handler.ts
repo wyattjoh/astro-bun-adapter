@@ -150,14 +150,15 @@ interface RenderResult {
 /** Render a request via SSR, cache the result if eligible, and return both a streaming response and the cache entry promise. */
 function renderToEntry(
   request: Request,
-  handler: (request: Request) => Promise<Response>,
+  handler: ISRHandlerOptions["origin"],
   cache: PersistentLRUCache,
   cacheKey: string,
   isCurrent: () => boolean,
   cacheStatus: CacheStatus,
-  imageEndpointRoute: string
+  imageEndpointRoute: string,
+  clientAddress?: string
 ): RenderResult {
-  const done = handler(request).then((response) => {
+  const done = handler(request, clientAddress).then((response) => {
     // Capture clean headers and status before mutating the response with x-astro-cache.
     const headers: [string, string][] = Array.from(response.headers.entries());
 
@@ -211,7 +212,7 @@ function renderToEntry(
 
 /** Options for creating an ISR handler. */
 interface ISRHandlerOptions {
-  origin: (request: Request) => Promise<Response>;
+  origin: (request: Request, clientAddress?: string) => Promise<Response>;
   maxByteSize: number;
   cacheDir: string;
   buildId: string;
@@ -248,7 +249,7 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
     return cache.delete(key);
   }
 
-  const handler = (async (request, cacheKey) => {
+  const handler = (async (request, cacheKey, clientAddress) => {
     const entry = await cache.get(cacheKey);
     if (entry) {
       const elapsed = Date.now() - entry.cachedAt;
@@ -275,7 +276,8 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
             cacheKey,
             () => !refresh.expired,
             "STALE",
-            imageEndpointRoute
+            imageEndpointRoute,
+            clientAddress
           );
           // Nobody reads a refresh response, so cancel it. An unread stream
           // would leave an uncached render suspended. Not awaited: a tee branch
@@ -312,7 +314,8 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
         cacheKey,
         () => inflight.get(cacheKey) === result.entry,
         "MISS",
-        imageEndpointRoute
+        imageEndpointRoute,
+        clientAddress
       );
       inflight.set(cacheKey, result.entry);
       // The first caller sees a failed render through `streaming`. Swallow it
@@ -336,7 +339,7 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
 
     // Not cacheable — fall through to direct SSR.
     log(`ISR BYPASS for ${cacheKey} (not cacheable)`);
-    const response = await origin(request);
+    const response = await origin(request, clientAddress);
     response.headers.set(CACHE_HEADER, "BYPASS");
     return response;
   }) as ISRHandler;
