@@ -46,6 +46,25 @@ describe("createISRHandler", () => {
     expect(await res.text()).toBe("ok");
   });
 
+  test("uncacheable concurrent renders each get their own client address", async () => {
+    const isr = createISRHandler({
+      origin: async (_request, address) => new Response(address),
+      maxByteSize: 1024 * 1024,
+      cacheDir: testCacheDir(),
+      buildId: BUILD_ID,
+      preFillMemoryCache: false,
+      imageEndpointRoute: "/_image",
+    });
+
+    const addresses = ["192.0.2.1", "2001:db8::2"];
+    const bodies = await Promise.all(
+      addresses.map(async (address) =>
+        (await isr(request("/page"), "/page", address)).text()
+      )
+    );
+    expect(bodies).toEqual(addresses);
+  });
+
   test("cacheable response populates cache (fresh hit)", async () => {
     const handler = makeHandler({ "cache-control": "s-maxage=60" }, "cached");
     const isr = createISRHandler({
@@ -129,15 +148,25 @@ describe("createISRHandler", () => {
     });
 
     // Populate cache.
-    const first = await isr(request("/page"), "/page");
+    const first = await isr(request("/page"), "/page", "192.0.2.1");
     await first.text();
 
     // Wait just past the s-maxage window so the entry is stale but within SWR.
     await new Promise((r) => setTimeout(r, 1100));
 
     // Should serve stale and trigger background revalidation.
-    const second = await isr(request("/page"), "/page");
+    const second = await isr(request("/page"), "/page", "192.0.2.2");
     expect(await second.text()).toBe("response-1");
+    expect(handler).toHaveBeenNthCalledWith(
+      1,
+      expect.any(Request),
+      "192.0.2.1"
+    );
+    expect(handler).toHaveBeenNthCalledWith(
+      2,
+      expect.any(Request),
+      "192.0.2.2"
+    );
     expect(handler).toHaveBeenCalledTimes(2);
 
     // Allow background revalidation to complete.

@@ -48,7 +48,7 @@ Source files in `src/`:
 - Pre-rendered HTML pages get route aliases in the static manifest (e.g. `/about` → `/about/index.html`) so they're served as static files without SSR fallthrough.
 - `staticHeaders` merges per-route headers (e.g. CSP) into manifest entries at build time.
 - On-demand expiration (`unstable_expirePath` / `unstable_expireAll`) deletes cache entries lazily — the page is re-rendered on the next request rather than eagerly. Uses a `Symbol.for()` global singleton to share the ISR cache reference between `server.ts` and the user-imported `cache.ts` module, resilient to bundling producing separate chunks.
-- `Astro.clientAddress` is available for non-ISR requests (extracted via `Bun.serve`'s `requestIP()`). ISR-cached responses do not have access to `clientAddress` because the ISR handler's origin callback runs outside the `Bun.serve` fetch context. Accessing `Astro.clientAddress` during an ISR render will throw.
+- Pass the peer address from `server.requestIP()` to each Astro render, including ISR misses, revalidation and non-cacheable fallbacks. Pass it separately so it survives request cloning without storing it in the cache.
 
 ## Code Style
 

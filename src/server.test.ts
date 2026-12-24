@@ -248,6 +248,15 @@ describe("server module", () => {
     expect(typeof serverModule.handler).toBe("function");
   });
 
+  test("forwards the ISR origin's client address to Astro", async () => {
+    const request = new Request("http://localhost/page");
+    await serverModule.handler(request, "192.0.2.1");
+    expect(mockApp.render).toHaveBeenCalledWith(
+      request,
+      expect.objectContaining({ clientAddress: "192.0.2.1" })
+    );
+  });
+
   test("default export equals handler", () => {
     expect(serverModule.default).toBe(serverModule.handler);
   });
