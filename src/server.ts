@@ -209,6 +209,11 @@ async function shutdown() {
   }, 30_000);
   try {
     await server.stop();
+    // Early Bun releases stop listening synchronously and return void.
+    // The same shutdown deadline bounds the wait on those runtimes.
+    while (server.pendingRequests > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     await isr?.shutdown();
   } catch (error) {
     console.error("Server shutdown failed", error);
