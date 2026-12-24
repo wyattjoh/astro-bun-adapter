@@ -47,15 +47,12 @@ export function buildImageCacheKey(
   return qs ? `${pathname}?${qs}` : pathname;
 }
 
-/**
- * Compute the server-islands URL prefix for a given `base`. Astro emits
- * island URLs as `${base}${slash}_server-islands/...` where `slash` is
- * empty when `base` already ends with `/`. `base` is not guaranteed to end
- * with a slash -- it depends on `trailingSlash` config.
- */
-export function computeServerIslandsPrefix(base: string): string {
-  const slash = base.endsWith("/") ? "" : "/";
-  return `${base}${slash}_server-islands/`;
+/** Astro normalizes the route prefix with both leading and trailing slashes. */
+export function computeServerIslandsPrefix(
+  base: string,
+  routePrefix = "/_server-islands/"
+): string {
+  return `${base.endsWith("/") ? base.slice(0, -1) : base}${routePrefix}`;
 }
 
 /**
@@ -78,7 +75,14 @@ const { manifest } = app;
 const clientDir = fileURLToPath(manifest.buildClientDir);
 const serverDir = fileURLToPath(manifest.buildServerDir);
 const adapterDir = join(serverDir, adapterDirRelative);
-const base = manifest.base;
+// Astro versions before 7.5 omit serverIslandRoutePrefix from the manifest.
+const {
+  base,
+  serverIslandRoutePrefix,
+}: {
+  base: string;
+  serverIslandRoutePrefix?: string;
+} = manifest;
 
 const manifestPath = join(adapterDir, "static-manifest.json");
 const staticManifest = new Map<string, ManifestEntry>(
@@ -88,7 +92,10 @@ const staticManifest = new Map<string, ManifestEntry>(
 // Base-prefixed paths used for request routing. `base` may or may not
 // end with `/` depending on `trailingSlash` config, and Astro emits
 // both server-island and image endpoint URLs with `base` prepended.
-const serverIslandsPrefix = computeServerIslandsPrefix(base);
+const serverIslandsPrefix = computeServerIslandsPrefix(
+  base,
+  serverIslandRoutePrefix
+);
 const imageEndpointPath = computeImageEndpointPath(base, imageEndpointRoute);
 
 /** SSR request handler. */

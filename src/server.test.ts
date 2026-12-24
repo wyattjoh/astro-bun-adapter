@@ -188,6 +188,16 @@ describe("computeServerIslandsPrefix", () => {
     );
   });
 
+  test("uses a custom route prefix with root and nested bases", () => {
+    const prefix = "/api/islands/";
+    expect(serverModule.computeServerIslandsPrefix("/", prefix)).toBe(prefix);
+    for (const base of ["/docs", "/docs/"]) {
+      expect(serverModule.computeServerIslandsPrefix(base, prefix)).toBe(
+        "/docs/api/islands/"
+      );
+    }
+  });
+
   test("matches the URL that Astro actually emits", () => {
     // Astro's runtime: `${base}${slash}_server-islands/${componentId}`
     // where `slash = base.endsWith("/") ? "" : "/"`.
