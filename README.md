@@ -5,12 +5,12 @@ An Astro adapter that runs your SSR site on Bun using `Bun.serve`.
 ## Installation
 
 ```bash
-bun add @wyattjoh/astro-bun-adapter astro@^6.0.0
+bun add @wyattjoh/astro-bun-adapter astro@^7.1.3
 ```
 
-**Requirements:** Astro 6, Bun `>=1.0.0`, and Node `>=22.12.0` (needed for the build-time integration, which runs under Node).
+This release targets Astro `^7.1.3`. Use Bun `>=1.0.0` to run the built server. The build integration requires Node.js `>=22.12.0` and your chosen Astro version may require a newer Node.js release.
 
-> **v2.0.0 Breaking Change:** This version requires Astro 6. If you are using Astro 5, use v1.x of this adapter.
+CI tests Astro 7.1.3 and the latest compatible Astro 7 release on Bun 1.3.13 and the latest stable Bun. These test versions do not change the package requirements.
 
 > **Note:** The `@wyattjoh/astro-bun-adapter/server.js` subpath is exported only so Astro can resolve it as the adapter's `serverEntrypoint`. It is not a public API -- importing it directly starts `Bun.serve` as a side effect and should be avoided.
 
@@ -27,7 +27,7 @@ export default defineConfig({
 });
 ```
 
-Build and run:
+Build the site and start the generated server with Bun. Deploy the client and server output together, including the hidden `server/.astro-bun-adapter` directory.
 
 ```bash
 bun run build
@@ -39,7 +39,7 @@ bun run ./dist/server/entry.mjs
 - **All output modes** — `static`, `server`, and `hybrid` are all supported.
 - **Optimized static serving** — Pre-rendered pages and static assets are served directly from a build-time manifest with ETag/304 support. Vite-hashed assets (`/_astro/*`) get immutable 1-year cache headers; other static assets default to 24-hour must-revalidate (configurable via [`staticCacheControl`](#static-cache-control)). Pre-rendered HTML pages are accessible via clean URLs (e.g. `/about` serves `/about/index.html`). Static responses include an `x-astro-cache: STATIC` header.
 - **Route-level headers** — When Astro's `staticHeaders` adapter feature is enabled, per-route headers (e.g. `Content-Security-Policy`) are included in static responses.
-- **ISR (Incremental Static Regeneration)** — Optional two-tier cache for SSR responses. See [ISR](#isr-incremental-static-regeneration-1) below.
+- **ISR (Incremental Static Regeneration)** — Optional two-tier cache for SSR responses. See [ISR](#isr-incremental-static-regeneration) below.
 
 ## Static Cache Control
 
