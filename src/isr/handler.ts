@@ -217,7 +217,11 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
     return response;
   }) as ISRHandler;
 
-  handler.shutdown = () => cache.save();
+  handler.shutdown = async () => {
+    // The response can finish before its cloned body reaches cache.set().
+    await Promise.allSettled(inflight.values());
+    await cache.save();
+  };
   handler.cache = {
     expire: (key) => cache.delete(key),
     expireAll: async () => {

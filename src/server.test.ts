@@ -119,7 +119,15 @@ const originalServe = Bun.serve.bind(Bun);
 // Import server.ts after mocks are in place.
 // ---------------------------------------------------------------------------
 
+const signals = ["SIGTERM", "SIGINT"] as const;
+const previous = signals.map((signal) => process.listeners(signal));
 const serverModule = await import("./server.ts");
+const listeners = signals.map((signal, i) =>
+  process.listeners(signal).filter((fn) => !previous[i].includes(fn))
+);
+for (const [i, signal] of signals.entries()) {
+  for (const fn of listeners[i]) process.off(signal, fn);
+}
 
 // Restore Bun.serve after import so other tests are unaffected.
 (Bun as { serve: unknown }).serve = originalServe;
@@ -242,6 +250,12 @@ describe("computeImageEndpointPath", () => {
 describe("server module", () => {
   afterAll(() => {
     mock.restore();
+  });
+
+  test("registers a single shutdown handler even with ISR disabled", () => {
+    expect(listeners[0]).toHaveLength(1);
+    expect(listeners[1]).toHaveLength(1);
+    expect(listeners[0][0]).toBe(listeners[1][0]);
   });
 
   test("exports handler function", () => {
