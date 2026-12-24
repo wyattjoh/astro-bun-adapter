@@ -37,6 +37,7 @@ Source files in `src/`:
 - Build hooks run under **Node**, so `manifest.ts` must use `node:` APIs, not Bun APIs.
 - The runtime server uses the **Web-standard `App`** (not `NodeApp`) since Bun natively supports the Fetch API.
 - Adapter config is injected into the server entrypoint via a Vite virtual module (`virtual:@wyattjoh/astro-bun-adapter/config`) instead of the deprecated `args` mechanism. The config is JSON-serialized into `export const` statements at build time. At runtime, `app.manifest` provides `buildClientDir`, `buildServerDir`, and `base`.
+- ISR checks policy before cloning, excludes event streams and limits the cache copy to `maxByteSize`.
 - `/_astro/*` paths get immutable 1-year cache headers; everything else defaults to 24-hour must-revalidate (configurable via the `staticCacheControl` adapter option). Route-level `staticHeaders` take precedence over `staticCacheControl`.
 - ISR caching uses `s-maxage` / `stale-while-revalidate` from response `Cache-Control` headers, with background revalidation and request coalescing.
 - ISR uses a two-tier cache — entries evicted from memory (L1) remain on disk (L2) and are loaded back on demand, so memory pressure doesn't lose cached data.
