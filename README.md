@@ -34,6 +34,8 @@ bun run build
 bun run ./dist/server/entry.mjs
 ```
 
+On `SIGTERM` or `SIGINT`, the server stops accepting connections, waits for active requests to finish, then flushes the ISR cache if enabled. A failed shutdown or a timeout after 30 seconds exits with status 1.
+
 ## Features
 
 - **All output modes** — `static`, `server`, and `hybrid` are all supported.
