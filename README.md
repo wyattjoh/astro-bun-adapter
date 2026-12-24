@@ -41,6 +41,21 @@ bun run ./dist/server/entry.mjs
 - **Route-level headers** — When Astro's `staticHeaders` adapter feature is enabled, per-route headers (e.g. `Content-Security-Policy`) are included in static responses.
 - **ISR (Incremental Static Regeneration)** — Optional two-tier cache for SSR responses. See [ISR](#isr-incremental-static-regeneration-1) below.
 
+## Server limits
+
+Use `server` to configure the standalone [Bun server](https://bun.com/docs/runtime/http/server#idletimeout). Omit either option to keep your Bun version's default. These settings do not affect `astro dev`.
+
+```js
+adapter: bun({
+  server: {
+    idleTimeout: 60, // seconds without sending or receiving data
+    maxRequestBodySize: 8 * 1024 * 1024, // bytes
+  },
+}),
+```
+
+`idleTimeout` accepts integers from 0 to 255. Use 0 to disable the idle timeout. `maxRequestBodySize` accepts non-negative whole numbers of bytes.
+
 ## Static Cache Control
 
 By default, non-hashed static assets are served with `Cache-Control: public, max-age=86400, must-revalidate`. You can override this with the `staticCacheControl` option:

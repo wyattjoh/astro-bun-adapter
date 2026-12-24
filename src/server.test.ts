@@ -75,6 +75,7 @@ mock.module("virtual:@wyattjoh/astro-bun-adapter/config", () => ({
   adapterDir: ".astro-bun-adapter",
   host: "localhost",
   port: 4321,
+  server: { idleTimeout: 0, maxRequestBodySize: 1024 },
   imageEndpointRoute: "/_image",
   isr: false,
 }));
@@ -254,6 +255,11 @@ describe("server module", () => {
 
   test("Bun.serve was called during import", () => {
     expect(capturedServeConfig).toBeDefined();
+  });
+
+  test("passes server limits to Bun.serve, preserving zero", () => {
+    expect(capturedServeConfig?.idleTimeout).toBe(0);
+    expect(capturedServeConfig?.maxRequestBodySize).toBe(1024);
   });
 
   test("Bun.serve config includes a fetch function", () => {
