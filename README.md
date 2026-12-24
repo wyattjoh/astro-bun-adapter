@@ -10,7 +10,7 @@ bun add @wyattjoh/astro-bun-adapter astro@^7.1.3
 
 This release targets Astro `^7.1.3`. Use Bun `>=1.0.0` to run the built server. The build integration requires Node.js `>=22.12.0` and your chosen Astro version may require a newer Node.js release.
 
-CI tests Astro 7.1.3 and the latest compatible Astro 7 release on Bun 1.3.13 and the latest stable Bun. These test versions do not change the package requirements.
+CI tests Astro 7.1.3 and the latest compatible Astro 7 release on Bun 1.3.13 and the latest stable Bun. These test versions do not change the package requirements. Older Bun versions without `server.requestIP()` can render pages, but cannot provide `Astro.clientAddress`.
 
 > **Note:** The `@wyattjoh/astro-bun-adapter/server.js` subpath is exported only so Astro can resolve it as the adapter's `serverEntrypoint`. It is not a public API -- importing it directly starts `Bun.serve` as a side effect and should be avoided.
 

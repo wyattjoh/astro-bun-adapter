@@ -18,7 +18,7 @@ Astro adapter for Bun (`@wyattjoh/astro-bun-adapter`). Enables Astro SSR sites t
 
 Pre-commit hook (via Husky) runs lint, test, and typecheck automatically.
 
-CI checks the declared minimum Astro 7 version and the current compatible release with Bun 1.3.13 and latest. Keep the package ranges independent of the test matrix. When the user disables sessions, omit the session patch entirely so the same integration typechecks on earlier Astro 7 releases.
+CI checks the declared minimum Astro 7 version and the current compatible release with Bun 1.3.13 and latest. Keep the package ranges independent of the test matrix. Guard `server.requestIP()` at runtime for earlier Bun releases. When the user disables sessions, omit the session patch entirely so the same integration typechecks on earlier Astro 7 releases.
 
 ## Architecture
 

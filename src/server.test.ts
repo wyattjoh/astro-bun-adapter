@@ -252,6 +252,15 @@ describe("server module", () => {
     expect(serverModule.default).toBe(serverModule.handler);
   });
 
+  test("renders without a client address when Bun lacks requestIP", async () => {
+    const { fetch } = capturedServeConfig as unknown as {
+      fetch: (request: Request, server: object) => Promise<Response>;
+    };
+    const response = await fetch(new Request("http://localhost/page"), {});
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("rendered");
+  });
+
   test("Bun.serve was called during import", () => {
     expect(capturedServeConfig).toBeDefined();
   });

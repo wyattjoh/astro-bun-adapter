@@ -177,7 +177,7 @@ Bun.serve({
     }
 
     // Extract client address from Bun's server API.
-    const socketAddress = server.requestIP(request);
+    const socketAddress = server.requestIP?.(request);
     const clientAddress = socketAddress?.address;
 
     // Server island requests bypass ISR (encrypted query params are unique per request).
