@@ -103,6 +103,8 @@ await unstable_expirePath("/blog/my-post");
 await unstable_expireAll();
 ```
 
+Expiration also covers renders and background refreshes already in progress. Existing requests can finish with the earlier response. Subsequent requests can render immediately, and the old render cannot overwrite the new entry. `unstable_expireAll()` preserves image entries and pending image renders.
+
 Both functions are no-ops when ISR is not enabled, so they're safe to call unconditionally.
 
 ## Environment Variables
