@@ -7,6 +7,7 @@ import {
   port as configPort,
   imageEndpointRoute,
   isr as isrConfig,
+  server as serverOptions,
 } from "virtual:@wyattjoh/astro-bun-adapter/config";
 import { App } from "astro/app";
 import { createApp } from "astro/app/entrypoint";
@@ -180,6 +181,7 @@ const host =
 const server = Bun.serve({
   port,
   hostname: host,
+  ...serverOptions,
   async fetch(request, server) {
     // Both calls throw on malformed input: `new URL()` when the Host header
     // yields an invalid URL, `decodeURIComponent()` on a bad percent-encoding.

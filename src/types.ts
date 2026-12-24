@@ -8,6 +8,13 @@ export interface AdapterOptions {
   host: string | boolean;
   /** Port the server listens on. */
   port: number;
+  /** Optional limits for the standalone Bun server. */
+  server?: {
+    /** Idle seconds (0 disables the timeout). */
+    idleTimeout?: number;
+    /** Maximum request body size in bytes. */
+    maxRequestBodySize?: number;
+  };
   /** Relative path to the adapter directory within `dist/server/` (e.g. `".astro-bun-adapter"`). Resolved at runtime against the server directory. */
   adapterDir: string;
   /**
