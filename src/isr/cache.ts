@@ -64,7 +64,7 @@ export class PersistentLRUCache {
   private currentBytes = 0;
   private ready: Promise<void> | true;
 
-  private readonly maxByteSize: number;
+  readonly maxByteSize: number;
   private readonly cacheDir: string;
   private readonly buildId: string;
   private readonly preFillMemoryCache: boolean;
