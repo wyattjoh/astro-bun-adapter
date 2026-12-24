@@ -27,7 +27,7 @@ export default defineConfig({
 });
 ```
 
-Build and run:
+Build the site and start the generated server with Bun. Deploy the client and server output together, including the hidden `server/.astro-bun-adapter` directory.
 
 ```bash
 bun run build
@@ -43,7 +43,7 @@ On `SIGTERM` or `SIGINT`, the server stops accepting connections, waits up to 8 
 - **Server islands** — Island requests bypass ISR. The adapter respects `base` and, on Astro 7.5 and later, [`serverIslands.routePrefix`](https://docs.astro.build/en/reference/configuration-reference/#serverislandsrouteprefix). Earlier versions keep the default `/_server-islands/` prefix.
 - **Route-level headers** — When Astro's `staticHeaders` adapter feature is enabled, per-route headers (e.g. `Content-Security-Policy`) are included in static responses.
 - **Server limits** — `Bun.serve`'s `idleTimeout` and `maxRequestBodySize` can be set with the `server` option.
-- **ISR (Incremental Static Regeneration)** — Optional two-tier cache for SSR responses. See [ISR](#isr-incremental-static-regeneration-1) below.
+- **ISR (Incremental Static Regeneration)** — Optional two-tier cache for SSR responses. See [ISR](#isr-incremental-static-regeneration) below.
 
 ## Server limits
 
