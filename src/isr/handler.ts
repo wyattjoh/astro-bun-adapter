@@ -48,9 +48,9 @@ function declineReason(
 function buildCacheEntry(
   cacheKey: string,
   headers: [string, string][],
-  status: number,
-  body: Uint8Array
-): ISRCacheEntry | undefined {
+  response: Response,
+  limit: number
+): Omit<ISRCacheEntry, "body" | "cachedAt"> | undefined {
   const ccHeader =
     headers.find(([name]) => name === "cache-control")?.[1] ?? "";
   const cc = parseCacheControl(ccHeader);
@@ -62,16 +62,53 @@ function buildCacheEntry(
   const sMaxAge = cc["s-maxage"];
   if (!sMaxAge || sMaxAge <= 0) return undefined;
 
+  const type = response.headers.get("content-type")?.split(";", 1)[0].trim();
+  if (
+    type?.toLowerCase() === "text/event-stream" ||
+    Number(response.headers.get("content-length")) > limit
+  ) {
+    return undefined;
+  }
+  const { status } = response;
   const swr = cc["stale-while-revalidate"] ?? 0;
 
   return {
-    body,
     headers,
     status,
-    cachedAt: Date.now(),
     sMaxAge,
     swr,
   };
+}
+
+/** Stop reading the cache branch of a stream as soon as it exceeds the budget. */
+async function readBody(response: Response, limit: number) {
+  const reader = response.clone().body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        // Waiting for tee cancellation can block until the client finishes.
+        void reader.cancel().catch(() => {});
+        return undefined;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (chunks.length === 1) return chunks[0];
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
 }
 
 /** Possible ISR cache states attached to responses via the `x-astro-cache` header. */
@@ -107,9 +144,8 @@ function renderToEntry(
   imageEndpointRoute: string
 ): RenderResult {
   const done = handler(request).then((response) => {
-    const clone = response.clone();
     // Capture clean headers and status before mutating the response with x-astro-cache.
-    const headers: [string, string][] = Array.from(clone.headers.entries());
+    const headers: [string, string][] = Array.from(response.headers.entries());
 
     // When this is the image endpoint, override the cache-control header to ensure that
     // it is cacheable by ISR.
@@ -122,11 +158,20 @@ function renderToEntry(
         }
       }
     }
-    const { status } = clone;
 
-    const entryPromise = clone.arrayBuffer().then(async (buf) => {
-      const body = new Uint8Array(buf);
-      const entry = buildCacheEntry(cacheKey, headers, status, body);
+    const metadata = buildCacheEntry(
+      cacheKey,
+      headers,
+      response,
+      cache.maxByteSize
+    );
+    if (!metadata) {
+      response.headers.set(CACHE_HEADER, cacheStatus);
+      return { response, entryPromise: Promise.resolve(undefined) };
+    }
+    const buffering = readBody(response, cache.maxByteSize);
+    const entryPromise = buffering.then(async (body) => {
+      const entry = body && { ...metadata, body, cachedAt: Date.now() };
       // An expired render is not stored, but requests already waiting on it
       // still receive its entry rather than each rendering again.
       if (entry && isCurrent()) {
