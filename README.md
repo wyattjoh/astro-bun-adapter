@@ -91,7 +91,7 @@ adapter: bun({
 - Image endpoint responses are automatically ISR-cacheable (the adapter adds `s-maxage` to Astro's image `Cache-Control`).
 - The cache survives restarts: evicted entries stay on disk and reload on demand. Each build gets its own cache namespace, and old caches are cleaned up automatically.
 - ISR responses include an `x-astro-cache` header: `HIT`, `STALE`, `MISS`, or `BYPASS`.
-- **Known limitation:** `Astro.clientAddress` is not available during ISR cache miss renders. It works for non-ISR requests and server island bypass requests.
+- `Astro.clientAddress` is available on cache misses and during background revalidation when Bun supplies a peer address. Cache hits reuse the response across clients. Keep client-specific content out of shared cache entries.
 
 If a background render throws, ISR keeps serving the previous entry within its stale window. A later request can retry the refresh. Enable the ISR debug namespace to inspect refresh errors.
 

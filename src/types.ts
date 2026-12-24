@@ -67,7 +67,11 @@ export interface ISRCache {
 
 /** An ISR request handler that takes a Request and cache key, returning a Response. */
 export interface ISRHandler {
-  (request: Request, cacheKey: string): Promise<Response>;
+  (
+    request: Request,
+    cacheKey: string,
+    clientAddress?: string
+  ): Promise<Response>;
   /**
    * Wait up to `renderWaitMs` for renders in progress, then drain pending
    * writes and flush cache state to disk.
