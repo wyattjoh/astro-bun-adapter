@@ -19,6 +19,11 @@ function isImageEndpointKey(key: string, route: string): boolean {
 const IMAGE_CACHE_CONTROL =
   "public, max-age=31536000, s-maxage=31536000, stale-while-revalidate=86400";
 
+/** ISR cannot satisfy directives that require a private cache or validation. */
+function restricted(cc: ReturnType<typeof parseCacheControl>): boolean {
+  return !!(cc.private || cc["no-store"] || cc["no-cache"]);
+}
+
 /** Parse `Cache-Control` from response headers and build an ISR cache entry if `s-maxage` is set. */
 function buildCacheEntry(
   headers: [string, string][],
@@ -28,6 +33,13 @@ function buildCacheEntry(
   const ccHeader =
     headers.find(([name]) => name === "cache-control")?.[1] ?? "";
   const cc = parseCacheControl(ccHeader);
+  // Path keys cannot distinguish variants, and cookies belong to one response.
+  if (
+    restricted(cc) ||
+    headers.some(([name]) => name === "vary" || name === "set-cookie")
+  ) {
+    return undefined;
+  }
   const sMaxAge = cc["s-maxage"];
   if (!sMaxAge || sMaxAge <= 0) return undefined;
 
@@ -84,6 +96,7 @@ function renderToEntry(
     if (isImageEndpointKey(cacheKey, imageEndpointRoute)) {
       for (let i = 0; i < headers.length; i++) {
         if (headers[i][0] === "cache-control") {
+          if (restricted(parseCacheControl(headers[i][1]))) break;
           headers[i] = [headers[i][0], IMAGE_CACHE_CONTROL];
           break;
         }

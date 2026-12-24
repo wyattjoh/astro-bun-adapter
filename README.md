@@ -55,6 +55,8 @@ Hashed assets under `/_astro/` always use `public, max-age=31536000, immutable` 
 
 ## ISR (Incremental Static Regeneration)
 
+Only enable shared caching for public content. Responses with `Vary` (including `*`), `Set-Cookie`, or a `private`, `no-store`, or `no-cache` directive are excluded, including at the image endpoint. ISR uses a single key per page and does not store separate header variants. Avoid marking personalized pages as public even if some responses set cookies.
+
 Enable ISR to cache SSR responses using an in-memory LRU backed by persistent disk storage. Cached responses are served according to `Cache-Control` semantics (`s-maxage` and `stale-while-revalidate`).
 
 ```js
