@@ -40,6 +40,7 @@ Source files in `src/`:
 - `/_astro/*` paths get immutable 1-year cache headers; everything else defaults to 24-hour must-revalidate (configurable via the `staticCacheControl` adapter option). Route-level `staticHeaders` take precedence over `staticCacheControl`.
 - ISR caching uses `s-maxage` / `stale-while-revalidate` from response `Cache-Control` headers, with background revalidation and request coalescing.
 - ISR uses a two-tier cache — entries evicted from memory (L1) remain on disk (L2) and are loaded back on demand, so memory pressure doesn't lose cached data.
+- Background revalidation observes both the streaming response and the cache entry promises. Failed refreshes release the per-key lock for retry.
 - Each build writes a unique build ID; ISR cache directories are namespaced by build ID, and old build caches are vacuumed on startup.
 - Image endpoint responses get an `s-maxage` override because Astro hardcodes `max-age` without `s-maxage`, which would otherwise bypass ISR.
 - The production image endpoint entrypoint is pinned to `astro/assets/endpoint/node` (instead of Astro 6's default `astro/assets/endpoint/generic`) because Bun implements the `node:fs/promises` APIs the `node` endpoint uses, and the `generic` endpoint cannot read locally bundled images. Keep this override unless Astro ships a Bun-aware endpoint.
