@@ -35,6 +35,7 @@ Source files in `src/`:
 ## Key Design Decisions
 
 - Build hooks run under **Node**, so `manifest.ts` must use `node:` APIs, not Bun APIs.
+- Only `server.idleTimeout` and `server.maxRequestBodySize` pass through to `Bun.serve`. Validate them before serializing the virtual config. Preserve zero and leave omitted limits to Bun.
 - The runtime server uses the **Web-standard `App`** (not `NodeApp`) since Bun natively supports the Fetch API.
 - Adapter config is injected into the server entrypoint via a Vite virtual module (`virtual:@wyattjoh/astro-bun-adapter/config`) instead of the deprecated `args` mechanism. The config is JSON-serialized into `export const` statements at build time. At runtime, `app.manifest` provides `buildClientDir`, `buildServerDir`, and `base`.
 - `/_astro/*` paths get immutable 1-year cache headers; everything else defaults to 24-hour must-revalidate (configurable via the `staticCacheControl` adapter option). Route-level `staticHeaders` take precedence over `staticCacheControl`.
