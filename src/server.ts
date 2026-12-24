@@ -118,20 +118,6 @@ if (isrConfig) {
   registerCache(isr.cache);
 }
 
-// Graceful shutdown -- flush ISR cache to disk before exit.
-if (isr) {
-  const shutdown = () => {
-    isr
-      ?.shutdown()
-      .catch((err: unknown) => {
-        console.error("ISR cache flush failed during shutdown:", err);
-      })
-      .finally(() => process.exit(0));
-  };
-  process.on("SIGTERM", shutdown);
-  process.on("SIGINT", shutdown);
-}
-
 const port = Number(process.env.PORT || configPort || 4321);
 const host =
   process.env.HOST ??
@@ -141,7 +127,7 @@ const host =
       : "localhost"
     : configHost);
 
-Bun.serve({
+const server = Bun.serve({
   port,
   hostname: host,
   async fetch(request, server) {
@@ -209,5 +195,31 @@ Bun.serve({
     return isr(request, cacheKey);
   },
 });
+
+// A second signal must not start another flush or exit during the first one.
+let stopping = false;
+async function shutdown() {
+  if (stopping) return;
+  stopping = true;
+
+  // Long-lived streams must not block a deploy indefinitely.
+  const deadline = setTimeout(() => {
+    console.error("Server shutdown exceeded 30 seconds");
+    process.exit(1);
+  }, 30_000);
+  try {
+    await server.stop();
+    await isr?.shutdown();
+  } catch (error) {
+    console.error("Server shutdown failed", error);
+    process.exit(1);
+  } finally {
+    clearTimeout(deadline);
+  }
+  process.exit(0);
+}
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
 
 logger.info(`Server listening on http://${host}:${port}`);
