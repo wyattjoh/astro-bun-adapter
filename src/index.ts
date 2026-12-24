@@ -9,6 +9,7 @@ import type {
   RouteToHeaders,
 } from "astro";
 import { generateStaticManifest } from "./manifest.ts";
+import type { AdapterOptions } from "./types.ts";
 import { createConfigPlugin } from "./vite-plugin-config.ts";
 
 export type { AdapterOptions } from "./types.ts";
@@ -66,6 +67,9 @@ export interface ISRConfig {
 
 /** User-facing configuration for the Bun adapter. */
 interface BunAdapterConfig {
+  /** Limits for Bun.serve. Omitted values keep Bun's defaults. */
+  server?: AdapterOptions["server"];
+
   /**
    * Override the default `Cache-Control` header for non-hashed static assets.
    * Hashed assets under `/_astro/` always use
@@ -100,6 +104,22 @@ interface BunAdapterConfig {
 export default function bun(
   adapterConfig?: BunAdapterConfig
 ): AstroIntegration {
+  const { idleTimeout, maxRequestBodySize } = adapterConfig?.server ?? {};
+  if (
+    idleTimeout !== undefined &&
+    (!Number.isInteger(idleTimeout) || idleTimeout < 0 || idleTimeout > 255)
+  ) {
+    throw new RangeError("server.idleTimeout must be an integer from 0 to 255");
+  }
+  if (
+    maxRequestBodySize !== undefined &&
+    (!Number.isSafeInteger(maxRequestBodySize) || maxRequestBodySize < 0)
+  ) {
+    throw new RangeError(
+      "server.maxRequestBodySize must be a non-negative safe integer"
+    );
+  }
+
   const staticCacheControl =
     adapterConfig?.staticCacheControl ??
     "public, max-age=86400, must-revalidate";
@@ -154,6 +174,7 @@ export default function bun(
         setConfig({
           host: doneConfig.server.host,
           port: doneConfig.server.port,
+          server: { idleTimeout, maxRequestBodySize },
           adapterDir: relativeAdapterDir,
           staticCacheControl,
           imageEndpointRoute: doneConfig.image.endpoint.route.startsWith("/")
