@@ -18,12 +18,14 @@ Astro adapter for Bun (`@wyattjoh/astro-bun-adapter`). Enables Astro SSR sites t
 
 Pre-commit hook (via Husky) runs lint, test, and typecheck automatically.
 
+CI checks the declared minimum Astro 7 version and the current compatible release with Bun 1.3.13 and latest. Keep the package ranges independent of the test matrix. Guard `server.requestIP()` at runtime for earlier Bun releases. When the user disables sessions, omit the session patch entirely so the same integration typechecks on earlier Astro 7 releases.
+
 ## Architecture
 
 Source files in `src/`:
 
 - **`index.ts`** — The Astro integration entry point. Exports `bun()` which hooks into Astro's build lifecycle: configures build settings at `astro:config:setup` (including a Vite virtual module plugin for config injection and `entrypointResolution: "auto"`), registers the adapter with `staticHeaders` and `middlewareMode` adapter features at `astro:config:done`, generates the static manifest and build ID at `astro:build:done`.
-- **`vite-plugin-config.ts`** — Vite 7 virtual module plugin factory. Exposes adapter config (ISR options, static cache control, etc.) to the server entrypoint at runtime via a virtual import (`virtual:@wyattjoh/astro-bun-adapter/config`), avoiding the need to serialize args into the entry file.
+- **`vite-plugin-config.ts`** — Vite virtual module plugin factory. Exposes adapter config (ISR options, static cache control, etc.) to the server entrypoint at runtime via a virtual import (`virtual:@wyattjoh/astro-bun-adapter/config`), avoiding the need to serialize args into the entry file.
 - **`virtual.d.ts`** — TypeScript declarations for the `virtual:@wyattjoh/astro-bun-adapter/config` virtual module.
 - **`server.ts`** — The runtime server entrypoint. Imports adapter config from the virtual module (`virtual:@wyattjoh/astro-bun-adapter/config`) and creates the Astro app via `createApp()` from `astro/app/entrypoint`. Boots `Bun.serve` at the top level (no `start()` function). Looks up requests against the static manifest for direct file serving with ETag/304 support and `x-astro-cache: STATIC` headers, falls back to SSR. Answers requests whose URL cannot be parsed or decoded with a plain 400. Wires `clientAddress` from `Bun.serve`'s `requestIP()`. Bypasses ISR for server island requests. Integrates ISR when enabled. Normalizes image endpoint query params into deterministic cache keys. Registers `SIGTERM`/`SIGINT` handlers for graceful shutdown (flushes ISR cache to disk).
 - **`isr/handler.ts`** — ISR request handler. Wraps SSR origin with cache lookup/store logic. Respects `s-maxage` and `stale-while-revalidate` from `Cache-Control` headers. Deduplicates concurrent requests for the same path. Overrides Astro's image endpoint `Cache-Control` to add `s-maxage` so image responses are ISR-cacheable. Tags responses with `x-astro-cache` header (`HIT`/`STALE`/`MISS`/`BYPASS`).
