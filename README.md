@@ -81,7 +81,8 @@ adapter: bun({
 ```
 
 - Responses must include `Cache-Control: s-maxage=N` to be cached. Stale entries within the `stale-while-revalidate` window are served immediately while revalidating in the background.
-- Concurrent requests for the same path are deduplicated — only one SSR render runs at a time.
+- Page requests with a non-empty query string bypass ISR. For example, `/products?page=2` renders independently of `/products` and `/products?page=1`. The image endpoint retains its normalized query keys.
+- Concurrent requests for the same cache key share one SSR render.
 - Image endpoint responses are automatically ISR-cacheable (the adapter adds `s-maxage` to Astro's image `Cache-Control`).
 - The cache survives restarts: evicted entries stay on disk and reload on demand. Each build gets its own cache namespace, and old caches are cleaned up automatically.
 - ISR responses include an `x-astro-cache` header: `HIT`, `STALE`, `MISS`, or `BYPASS`.

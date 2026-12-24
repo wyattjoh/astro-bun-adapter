@@ -191,8 +191,14 @@ Bun.serve({
       return response;
     }
 
-    // ISR disabled or non-GET -- passthrough to SSR.
-    if (!isr || request.method !== "GET") {
+    const isImageEndpoint = pathname === imageEndpointPath;
+    // A pathname alone cannot identify a query-dependent page. Bypass
+    // both the persistent cache and in-flight request coalescing.
+    if (
+      !isr ||
+      request.method !== "GET" ||
+      (url.search !== "" && !isImageEndpoint)
+    ) {
       const routeData = app.match(request);
       const response = await app.render(request, {
         addCookieHeader: true,
@@ -203,7 +209,7 @@ Bun.serve({
       return response;
     }
 
-    const cacheKey = pathname.startsWith(imageEndpointPath)
+    const cacheKey = isImageEndpoint
       ? buildImageCacheKey(pathname, url.searchParams)
       : pathname;
     return isr(request, cacheKey);
