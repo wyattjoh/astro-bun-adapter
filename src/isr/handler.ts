@@ -71,6 +71,7 @@ function renderToEntry(
   handler: (request: Request) => Promise<Response>,
   cache: PersistentLRUCache,
   cacheKey: string,
+  isCurrent: () => boolean,
   cacheStatus: CacheStatus,
   imageEndpointRoute: string
 ): RenderResult {
@@ -95,6 +96,7 @@ function renderToEntry(
       const body = new Uint8Array(buf);
       const entry = buildCacheEntry(headers, status, body);
       if (entry) {
+        if (!isCurrent()) return undefined;
         log(
           `ISR cached ${cacheKey} (s-maxage=${entry.sMaxAge}, swr=${entry.swr})`
         );
@@ -141,7 +143,17 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
     buildId,
     preFillMemoryCache,
   });
-  const revalidating = new Set<string>();
+
+  function expire(key: string) {
+    // Detach foreground work so the next request can render immediately.
+    // Keep the background lock until its owner settles, but discard its write.
+    inflight.delete(key);
+    const refresh = revalidating.get(key);
+    if (refresh) refresh.expired = true;
+    return cache.delete(key);
+  }
+
+  const revalidating = new Map<string, { expired: boolean }>();
   const inflight = new Map<string, Promise<ISRCacheEntry | undefined>>();
 
   const handler = (async (request, cacheKey) => {
@@ -161,13 +173,15 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
       if (elapsed < (entry.sMaxAge + entry.swr) * 1000) {
         log(`ISR cache STALE for ${cacheKey}, serving stale`);
         if (!revalidating.has(cacheKey)) {
-          revalidating.add(cacheKey);
+          const refresh = { expired: false };
+          revalidating.set(cacheKey, refresh);
           log(`ISR revalidating ${cacheKey}`);
           const result = renderToEntry(
             new Request(request.url, request),
             origin,
             cache,
             cacheKey,
+            () => !refresh.expired,
             "STALE",
             imageEndpointRoute
           );
@@ -181,7 +195,7 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
       // Beyond the SWR window — discard the stale entry and fall through
       // to a full re-render below.
       log(`ISR expired entry evicted for ${cacheKey}`);
-      await cache.delete(cacheKey);
+      await expire(cacheKey);
     }
 
     // Cache miss — render via SSR, deduplicating concurrent requests for
@@ -194,13 +208,21 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
         origin,
         cache,
         cacheKey,
+        () => inflight.get(cacheKey) === result.entry,
         "MISS",
         imageEndpointRoute
       );
       inflight.set(cacheKey, result.entry);
       // The first caller sees a failed render through `streaming`. Swallow it
       // here, otherwise the unhandled rejection takes the whole process down.
-      result.entry.catch(() => {}).finally(() => inflight.delete(cacheKey));
+      result.entry
+        .catch(() => {})
+        .finally(() => {
+          // An expiration may have started a newer render for this same key.
+          if (inflight.get(cacheKey) === result.entry) {
+            inflight.delete(cacheKey);
+          }
+        });
 
       // First caller gets the streaming response.
       return result.streaming;
@@ -219,16 +241,20 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
 
   handler.shutdown = () => cache.save();
   handler.cache = {
-    expire: (key) => cache.delete(key),
+    expire,
     expireAll: async () => {
       const deletes: Promise<void>[] = [];
-      // Snapshot keys before iterating — cache.delete() mutates the
-      // underlying Set, so iterating the live set would be unsafe.
-      for (const key of [...cache.keys]) {
+      // Cold renders do not have a persisted key yet.
+      const keys = new Set([
+        ...cache.keys,
+        ...inflight.keys(),
+        ...revalidating.keys(),
+      ]);
+      for (const key of keys) {
         if (isImageEndpointKey(key, imageEndpointRoute)) {
           continue;
         }
-        deletes.push(cache.delete(key));
+        deletes.push(expire(key));
       }
       await Promise.all(deletes);
     },
