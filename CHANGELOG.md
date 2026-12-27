@@ -19,6 +19,13 @@
 
 * add on-demand ISR cache expiration API ([a659f5c](https://github.com/wyattjoh/astro-bun-adapter/commit/a659f5c6974590105403209ff05626c14422fd34))
 
+## [2.1.3](https://github.com/wyattjoh/astro-bun-adapter/compare/astro-bun-adapter-v2.1.2...astro-bun-adapter-v2.1.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* accept Astro 6 in the peer dependency range ([1f0463a](https://github.com/wyattjoh/astro-bun-adapter/commit/1f0463a29d5ae0dd7975184f30c02a324364109d))
+
 ## [2.1.2](https://github.com/wyattjoh/astro-bun-adapter/compare/astro-bun-adapter-v2.1.1...astro-bun-adapter-v2.1.2) (2026-12-22)
 
 
