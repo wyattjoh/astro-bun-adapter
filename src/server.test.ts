@@ -67,6 +67,10 @@ const mockApp = {
     buildServerDir: pathToFileURL(`${serverDir}/`),
     base: "/",
     serverIslandRoutePrefix: "/custom/slots/",
+    allowedDomains: [
+      { hostname: "example.com" },
+      { hostname: "port.example.com", port: "8443" },
+    ],
   },
   match: mock((_request: Request) => undefined),
   render: mock(async (_request: Request) => new Response("rendered")),
@@ -355,5 +359,74 @@ describe("server island routing", () => {
       }
     ).fetch(new Request("http://localhost/custom/slots/Island"), server);
     expect(response.headers.get("x-astro-cache")).toBe("BYPASS");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests for client address resolution
+// ---------------------------------------------------------------------------
+
+describe("client address", () => {
+  const socket = "192.0.2.10";
+  const visitor = "203.0.113.7";
+  const server = { requestIP: () => ({ address: socket }) };
+  let sequence = 0;
+
+  async function addressFor(
+    method: string,
+    path: string,
+    headers: Record<string, string> = {}
+  ) {
+    const url = `http://localhost${path}-${sequence++}`;
+    await (
+      capturedServeConfig as unknown as {
+        fetch: (req: Request, srv: typeof server) => Promise<Response>;
+      }
+    ).fetch(new Request(url, { method, headers }), server);
+    const calls = mockApp.render.mock.calls as unknown as [
+      Request,
+      { clientAddress?: string },
+    ][];
+    return calls.find(([request]) => request.url === url)?.[1].clientAddress;
+  }
+
+  const forwarded = (extra: Record<string, string>) => ({
+    "x-forwarded-for": `${visitor}, 10.0.0.1`,
+    ...extra,
+  });
+
+  const renders = [
+    ["an ISR render", "GET", "/page"],
+    ["a passthrough render", "POST", "/form"],
+    ["a server island render", "GET", "/custom/slots/Island"],
+  ];
+
+  for (const [name, method, path] of renders) {
+    test(`${name} gets the socket address on a direct request`, async () => {
+      expect(await addressFor(method, path)).toBe(socket);
+    });
+
+    test(`${name} gets the forwarded address for an allowed host`, async () => {
+      const headers = forwarded({ "x-forwarded-host": "example.com" });
+      expect(await addressFor(method, path, headers)).toBe(visitor);
+    });
+
+    test(`${name} ignores X-Forwarded-For for an untrusted host`, async () => {
+      const headers = forwarded({ "x-forwarded-host": "evil.test" });
+      expect(await addressFor(method, path, headers)).toBe(socket);
+    });
+
+    test(`${name} ignores X-Forwarded-For without a forwarded host`, async () => {
+      const headers = forwarded({ host: "example.com" });
+      expect(await addressFor(method, path, headers)).toBe(socket);
+    });
+  }
+
+  test("counts X-Forwarded-Port for a pattern that names a port", async () => {
+    const host = { "x-forwarded-host": "port.example.com" };
+    const allowed = forwarded({ ...host, "x-forwarded-port": "8443" });
+    const refused = forwarded({ ...host, "x-forwarded-port": "9000" });
+    expect(await addressFor("GET", "/port", allowed)).toBe(visitor);
+    expect(await addressFor("GET", "/port", refused)).toBe(socket);
   });
 });
