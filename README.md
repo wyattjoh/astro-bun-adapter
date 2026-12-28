@@ -68,7 +68,7 @@ export default defineConfig({
 });
 ```
 
-ISR checks cache eligibility before cloning the response. Event streams (`text/event-stream`) bypass buffering even with a positive `s-maxage`. If a response exceeds `maxByteSize`, ISR stops buffering its copy and the original response continues to the client.
+ISR checks cache eligibility before cloning the response. Event streams (`text/event-stream`) bypass buffering even with a positive `s-maxage`. If a response exceeds `maxByteSize`, ISR stops buffering its copy and the original response continues to the client. A background refresh has no client, so ISR cancels its response once it has what it needs for the cache.
 
 To customize ISR options:
 
