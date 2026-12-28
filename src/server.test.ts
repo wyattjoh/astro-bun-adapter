@@ -66,6 +66,7 @@ const mockApp = {
     buildClientDir: pathToFileURL(`${join(serverDir, "..", "client")}/`),
     buildServerDir: pathToFileURL(`${serverDir}/`),
     base: "/",
+    serverIslandRoutePrefix: "/custom/slots/",
   },
   match: mock((_request: Request) => undefined),
   render: mock(async (_request: Request) => new Response("rendered")),
@@ -76,7 +77,7 @@ mock.module("virtual:@wyattjoh/astro-bun-adapter/config", () => ({
   host: "localhost",
   port: 4321,
   imageEndpointRoute: "/_image",
-  isr: false,
+  isr: { maxByteSize: 1024, preFillMemoryCache: false },
 }));
 
 mock.module("astro/app/entrypoint", () => ({
@@ -328,5 +329,22 @@ describe("malformed request URLs", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("rendered");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tests for server island routing
+// ---------------------------------------------------------------------------
+
+describe("server island routing", () => {
+  const server = { requestIP: () => null };
+
+  test("bypasses ISR under the manifest's route prefix", async () => {
+    const response = await (
+      capturedServeConfig as unknown as {
+        fetch: (req: Request, srv: typeof server) => Promise<Response>;
+      }
+    ).fetch(new Request("http://localhost/custom/slots/Island"), server);
+    expect(response.headers.get("x-astro-cache")).toBe("BYPASS");
   });
 });
