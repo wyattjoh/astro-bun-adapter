@@ -361,9 +361,10 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
     expire,
     expireAll: async () => {
       const deletes: Promise<void>[] = [];
+      const stored = await cache.keys();
       // Cold renders do not have a persisted key yet.
       const keys = new Set([
-        ...cache.keys,
+        ...stored,
         ...inflight.keys(),
         ...revalidating.keys(),
       ]);

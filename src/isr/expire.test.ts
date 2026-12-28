@@ -154,3 +154,36 @@ test("requests waiting on an expired render share it instead of rendering again"
     await rm(cacheDir, { recursive: true, force: true });
   }
 });
+
+test("expireAll covers persisted pages before the disk index has loaded", async () => {
+  const cacheDir = join(tmpdir(), crypto.randomUUID());
+  const start = (version: string) => {
+    const isr = createISRHandler({
+      origin: async () =>
+        new Response(version, { headers: { "cache-control": "s-maxage=60" } }),
+      cacheDir,
+      buildId: "test",
+      maxByteSize: 1024,
+      preFillMemoryCache: false,
+      imageEndpointRoute: "/_image",
+    });
+    const read = async (path: string) =>
+      (await isr(new Request(`http://localhost${path}`), path)).text();
+    return { isr, read };
+  };
+  const image = "/_image?w=100";
+  const before = start("old");
+  await before.read("/page");
+  await before.read(image);
+  await before.isr.shutdown();
+
+  const after = start("new");
+  try {
+    await after.isr.cache.expireAll();
+    expect(await after.read("/page")).toBe("new");
+    expect(await after.read(image)).toBe("old");
+  } finally {
+    await after.isr.shutdown();
+    await rm(cacheDir, { recursive: true, force: true });
+  }
+});
