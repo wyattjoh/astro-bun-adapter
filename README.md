@@ -55,8 +55,6 @@ Hashed assets under `/_astro/` always use `public, max-age=31536000, immutable` 
 
 ## ISR (Incremental Static Regeneration)
 
-Only enable shared caching for public content. Responses with `Vary` (including `*`), `Set-Cookie`, or a `private`, `no-store`, or `no-cache` directive are excluded, including at the image endpoint. ISR uses a single key per page and does not store separate header variants. Avoid marking personalized pages as public even if some responses set cookies.
-
 Enable ISR to cache SSR responses using an in-memory LRU backed by persistent disk storage. Cached responses are served according to `Cache-Control` semantics (`s-maxage` and `stale-while-revalidate`).
 
 ```js
@@ -83,6 +81,7 @@ adapter: bun({
 ```
 
 - Responses must include `Cache-Control: s-maxage=N` to be cached. Stale entries within the `stale-while-revalidate` window are served immediately while revalidating in the background.
+- Only enable shared caching for public content. ISR keeps one entry per path, so responses with `Set-Cookie`, a `private`, `no-store`, or `no-cache` directive, or a `Vary` header are not cached, including at the image endpoint. The exception is `Vary: Accept-Encoding` on a response without `Content-Encoding`. Do not mark personalized pages as public even if some responses set cookies. The ISR debug namespace logs why a response was declined.
 - Concurrent requests for the same path are deduplicated — only one SSR render runs at a time.
 - Image endpoint responses are automatically ISR-cacheable (the adapter adds `s-maxage` to Astro's image `Cache-Control`).
 - The cache survives restarts: evicted entries stay on disk and reload on demand. Each build gets its own cache namespace, and old caches are cleaned up automatically.

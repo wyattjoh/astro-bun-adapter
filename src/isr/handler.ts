@@ -24,8 +24,29 @@ function restricted(cc: ReturnType<typeof parseCacheControl>): boolean {
   return !!(cc.private || cc["no-store"] || cc["no-cache"]);
 }
 
+/** Why response headers forbid a shared entry, or `undefined` when they allow one. */
+function declineReason(
+  headers: [string, string][],
+  cc: ReturnType<typeof parseCacheControl>
+): string | undefined {
+  // Path keys cannot distinguish variants, and cookies belong to one response.
+  if (restricted(cc)) return "Cache-Control forbids it";
+  if (headers.some(([name]) => name === "set-cookie")) return "Set-Cookie";
+
+  // The adapter does not compress, so an unencoded body suits every client
+  // whatever its Accept-Encoding says.
+  const vary = headers.find(([name]) => name === "vary")?.[1];
+  if (vary === undefined) return undefined;
+  const encoded = headers.some(([name]) => name === "content-encoding");
+  const onlyEncoding = vary
+    .split(",")
+    .every((field) => field.trim().toLowerCase() === "accept-encoding");
+  return onlyEncoding && !encoded ? undefined : `Vary: ${vary}`;
+}
+
 /** Parse `Cache-Control` from response headers and build an ISR cache entry if `s-maxage` is set. */
 function buildCacheEntry(
+  cacheKey: string,
   headers: [string, string][],
   status: number,
   body: Uint8Array
@@ -33,11 +54,9 @@ function buildCacheEntry(
   const ccHeader =
     headers.find(([name]) => name === "cache-control")?.[1] ?? "";
   const cc = parseCacheControl(ccHeader);
-  // Path keys cannot distinguish variants, and cookies belong to one response.
-  if (
-    restricted(cc) ||
-    headers.some(([name]) => name === "vary" || name === "set-cookie")
-  ) {
+  const reason = declineReason(headers, cc);
+  if (reason) {
+    log(`ISR not caching ${cacheKey} (${reason})`);
     return undefined;
   }
   const sMaxAge = cc["s-maxage"];
@@ -106,7 +125,7 @@ function renderToEntry(
 
     const entryPromise = clone.arrayBuffer().then(async (buf) => {
       const body = new Uint8Array(buf);
-      const entry = buildCacheEntry(headers, status, body);
+      const entry = buildCacheEntry(cacheKey, headers, status, body);
       if (entry) {
         log(
           `ISR cached ${cacheKey} (s-maxage=${entry.sMaxAge}, swr=${entry.swr})`
