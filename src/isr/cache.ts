@@ -136,10 +136,7 @@ export class PersistentLRUCache {
     // No disk entry known — nothing to load.
     if (!this.diskKeys.has(key)) return undefined;
 
-    // Start a disk load and register it so concurrent callers piggyback.
-    const load = this.loadFromDisk(key);
-    this.pendingLoads.set(key, load);
-    return load;
+    return this.loadFromDisk(key);
   }
 
   /**
@@ -189,6 +186,9 @@ export class PersistentLRUCache {
     if (this.ready !== true) await this.ready;
     log(`Cache delete: ${key}`);
 
+    // Detach a disk read in progress, so it cannot restore the entry.
+    this.pendingLoads.delete(key);
+
     // Remove from in-memory LRU.
     const node = this.entries.get(key);
     if (node) {
@@ -229,11 +229,25 @@ export class PersistentLRUCache {
     await this.writeIndex().catch(() => {});
   }
 
+  /** Start a disk load and register it so concurrent callers piggyback. */
+  private loadFromDisk(key: string): Promise<ISRCacheEntry | undefined> {
+    const load: Promise<ISRCacheEntry | undefined> = this.readEntry(
+      key,
+      () => this.pendingLoads.get(key) === load
+    );
+    this.pendingLoads.set(key, load);
+    return load;
+  }
+
   /**
    * Read a single entry from disk, insert it into the in-memory LRU, and
-   * remove the in-flight promise from `pendingLoads` when done.
+   * remove the in-flight promise from `pendingLoads` when done. A read that
+   * `delete()` has detached only returns its entry to the callers waiting on it.
    */
-  private async loadFromDisk(key: string): Promise<ISRCacheEntry | undefined> {
+  private async readEntry(
+    key: string,
+    isCurrent: () => boolean
+  ): Promise<ISRCacheEntry | undefined> {
     try {
       log(`L2 disk load: ${key}`);
       const hash = this.hashPathname(key);
@@ -248,6 +262,7 @@ export class PersistentLRUCache {
         this.promote(existing);
         return existing.value;
       }
+      if (!isCurrent()) return entry;
 
       // Insert into in-memory LRU (may evict others — they stay on disk).
       const size = entry.body.byteLength;
@@ -260,11 +275,13 @@ export class PersistentLRUCache {
       return entry;
     } catch {
       // File missing or corrupted — remove from disk index.
-      this.diskKeys.delete(key);
-      this.hashIndex.delete(key);
+      if (isCurrent()) {
+        this.diskKeys.delete(key);
+        this.hashIndex.delete(key);
+      }
       return undefined;
     } finally {
-      this.pendingLoads.delete(key);
+      if (isCurrent()) this.pendingLoads.delete(key);
     }
   }
 
@@ -467,8 +484,10 @@ export class PersistentLRUCache {
       for (let j = i; j < Math.min(i + BATCH_SIZE, pathnames.length); j++) {
         const pathname = pathnames[j];
 
-        // Already loaded by a concurrent get() — skip.
-        if (this.entries.has(pathname)) continue;
+        // Already loaded by a concurrent get(), or deleted — skip.
+        if (this.entries.has(pathname) || !this.diskKeys.has(pathname)) {
+          continue;
+        }
 
         // Budget exceeded — stop adding to this batch.
         if (this.currentBytes >= this.maxByteSize) break;
@@ -480,9 +499,7 @@ export class PersistentLRUCache {
           continue;
         }
 
-        const load = this.loadFromDisk(pathname);
-        this.pendingLoads.set(pathname, load);
-        batch.push(load);
+        batch.push(this.loadFromDisk(pathname));
       }
 
       const results = await Promise.all(batch);
