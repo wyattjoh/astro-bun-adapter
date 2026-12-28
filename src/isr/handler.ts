@@ -341,9 +341,18 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
     return response;
   }) as ISRHandler;
 
-  handler.shutdown = async () => {
-    // The response can finish before its cloned body reaches cache.set().
-    await Promise.allSettled(inflight.values());
+  handler.shutdown = async (renderWaitMs = 500) => {
+    // The response can finish before its cloned body reaches cache.set(). The
+    // wait is bounded because a render may never end, and the index must still
+    // be written.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.allSettled(inflight.values()),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, renderWaitMs);
+      }),
+    ]);
+    clearTimeout(timer);
     await cache.save();
   };
   handler.cache = {

@@ -34,7 +34,7 @@ bun run build
 bun run ./dist/server/entry.mjs
 ```
 
-On `SIGTERM` or `SIGINT`, the server stops accepting connections, waits for active requests to finish, then flushes the ISR cache if enabled. A failed shutdown or a timeout after 30 seconds exits with status 1.
+On `SIGTERM` or `SIGINT`, the server stops accepting connections, waits up to 8 seconds for active requests to finish, then flushes the ISR cache if enabled. Requests still open after that, such as event streams, have their connections closed and a warning is logged. The process exits with status 0 once the cache is flushed, and status 1 if the flush fails or takes more than a second. A second signal stops waiting: it flushes and exits with status 1. A repeat within 500 ms of the first signal is ignored, because `bun run` delivers one Ctrl-C twice. The whole sequence fits inside Docker's default 10 second stop grace period.
 
 ## Features
 

@@ -196,32 +196,84 @@ const server = Bun.serve({
   },
 });
 
-// A second signal must not start another flush or exit during the first one.
-let stopping = false;
-async function shutdown() {
-  if (stopping) return;
-  stopping = true;
+// The whole sequence stays under 10 seconds, Docker's default stop grace
+// period: the drain, then the flush, which includes the wait on renders.
+const shutdownTiming = {
+  drainMs: 8_000,
+  renderWaitMs: 500,
+  flushMs: 1_000,
+  // `bun run` forwards a signal its process group already received, so one
+  // Ctrl-C arrives twice.
+  repeatMs: 500,
+  // Internal override so the shutdown tests need not wait out the deadlines.
+  ...(Reflect.get(
+    globalThis,
+    Symbol.for("@wyattjoh/astro-bun-adapter:shutdown-timing")
+  ) as object | undefined),
+};
 
-  // Long-lived streams must not block a deploy indefinitely.
-  const deadline = setTimeout(() => {
-    console.error("Server shutdown exceeded 30 seconds");
-    process.exit(1);
-  }, 30_000);
+/** Wait at most `ms` for `work`. Logs and returns `false` if it fails or is late. */
+async function settlesWithin(
+  work: Promise<unknown>,
+  ms: number,
+  failure: string
+): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms);
+  });
   try {
-    await server.stop();
-    // Early Bun releases stop listening synchronously and return void.
-    // The same shutdown deadline bounds the wait on those runtimes.
-    while (server.pendingRequests > 0) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    await isr?.shutdown();
+    await Promise.race([work, late]);
+    return true;
   } catch (error) {
-    console.error("Server shutdown failed", error);
-    process.exit(1);
+    console.warn(failure, error);
+    return false;
   } finally {
-    clearTimeout(deadline);
+    clearTimeout(timer);
   }
-  process.exit(0);
+}
+
+/** Stop listening and wait for the requests already accepted. */
+async function drain() {
+  await server.stop();
+  // Early Bun releases stop listening synchronously and return void.
+  while (server.pendingRequests > 0) {
+    await Bun.sleep(10);
+  }
+}
+
+// Shared, so a second signal never starts another write of the index.
+let flushing: Promise<boolean> | undefined;
+function flush() {
+  flushing ??= settlesWithin(
+    isr?.shutdown(shutdownTiming.renderWaitMs) ?? Promise.resolve(),
+    shutdownTiming.flushMs,
+    "ISR cache flush failed during shutdown:"
+  );
+  return flushing;
+}
+
+let stoppingSince: number | undefined;
+let forced = false;
+async function shutdown() {
+  // A later second signal stops waiting for requests.
+  if (stoppingSince !== undefined) {
+    if (performance.now() - stoppingSince < shutdownTiming.repeatMs) return;
+    forced = true;
+    await flush();
+    process.exit(1);
+  }
+  stoppingSince = performance.now();
+
+  // Long-lived streams must not block a deploy.
+  const drained = await settlesWithin(
+    drain(),
+    shutdownTiming.drainMs,
+    "Server shutdown: requests still open, closing their connections:"
+  );
+  if (!drained) void server.stop(true);
+  const flushed = await flush();
+  process.exit(forced || !flushed ? 1 : 0);
 }
 
 process.on("SIGTERM", shutdown);
