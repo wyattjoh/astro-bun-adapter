@@ -42,6 +42,7 @@ On `SIGTERM` or `SIGINT`, the server stops accepting connections, waits up to 8 
 - **Optimized static serving** — Pre-rendered pages and static assets are served directly from a build-time manifest with ETag/304 support. Vite-hashed assets (`/_astro/*`) get immutable 1-year cache headers; other static assets default to 24-hour must-revalidate (configurable via [`staticCacheControl`](#static-cache-control)). Pre-rendered HTML pages are accessible via clean URLs (e.g. `/about` serves `/about/index.html`). Static responses include an `x-astro-cache: STATIC` header.
 - **Server islands** — Island requests bypass ISR. The adapter respects `base` and, on Astro 7.5 and later, [`serverIslands.routePrefix`](https://docs.astro.build/en/reference/configuration-reference/#serverislandsrouteprefix). Earlier versions keep the default `/_server-islands/` prefix.
 - **Route-level headers** — When Astro's `staticHeaders` adapter feature is enabled, per-route headers (e.g. `Content-Security-Policy`) are included in static responses.
+- **Server limits** — `Bun.serve`'s `idleTimeout` and `maxRequestBodySize` can be set with the `server` option.
 - **ISR (Incremental Static Regeneration)** — Optional two-tier cache for SSR responses. See [ISR](#isr-incremental-static-regeneration-1) below.
 
 ## Server limits
@@ -58,6 +59,8 @@ adapter: bun({
 ```
 
 `idleTimeout` accepts integers from 0 to 255. Use 0 to disable the idle timeout. `maxRequestBodySize` accepts non-negative whole numbers of bytes.
+
+Bun 1.3.13 and earlier releases may enforce `maxRequestBodySize` only when the request sends `Content-Length`, so do not rely on it there as protection against large uploads. Bun 1.4.4 and later also enforce it for chunked uploads.
 
 ## Static Cache Control
 

@@ -23,3 +23,35 @@ describe("server limits", () => {
     });
   }
 });
+
+describe("server limits wiring", () => {
+  test("serializes the limits into the virtual config", () => {
+    const { hooks } = bun({
+      server: { idleTimeout: 0, maxRequestBodySize: 1024 },
+    });
+    let plugin: { load: { handler: () => string } } | undefined;
+
+    // Only the fields the two config hooks read are provided.
+    const setup = hooks["astro:config:setup"] as (options: unknown) => void;
+    setup({
+      command: "build",
+      config: { image: { endpoint: {} } },
+      updateConfig: (config: { vite: { plugins: (typeof plugin)[] } }) => {
+        plugin = config.vite.plugins[0];
+      },
+    });
+    const done = hooks["astro:config:done"] as (options: unknown) => void;
+    done({
+      setAdapter: () => {},
+      config: {
+        build: { server: new URL("file:///tmp/fixture/server/") },
+        server: { host: false, port: 4321 },
+        image: { endpoint: { route: "/_image" } },
+      },
+    });
+
+    expect(plugin?.load.handler()).toContain(
+      'export const server = {"idleTimeout":0,"maxRequestBodySize":1024};'
+    );
+  });
+});
