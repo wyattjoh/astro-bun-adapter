@@ -80,6 +80,11 @@ const mockApp = {
         headers: { "cache-control": "s-maxage=60" },
       });
     }
+    if (url.pathname.startsWith("/_image")) {
+      return new Response(url.search ? "image" : "page", {
+        headers: { "cache-control": "public, max-age=60" },
+      });
+    }
     return new Response("rendered");
   }),
 };
@@ -354,6 +359,17 @@ describe("ISR routing", () => {
   test("only the image endpoint gets normalized image query keys", async () => {
     expect((await get("/_image?href=photo.jpg&w=100")).status).toBe("MISS");
     expect((await get("/_image-gallery?page=2")).status).toBe("BYPASS");
+  });
+
+  test("an encoded ? in a page path cannot take an image's cache key", async () => {
+    expect(await get("/_image%3Ff=webp%26w=20")).toEqual({
+      status: "BYPASS",
+      body: "page",
+    });
+    expect(await get("/_image?f=webp&w=20")).toEqual({
+      status: "MISS",
+      body: "image",
+    });
   });
 });
 

@@ -234,11 +234,12 @@ const server = Bun.serve({
 
     const isImageEndpoint = pathname === imageEndpointPath;
     // A pathname alone cannot identify a query-dependent page. Bypass
-    // both the persistent cache and in-flight request coalescing.
+    // both the persistent cache and in-flight request coalescing. A decoded
+    // `?` in a page path would collide with the image endpoint's query keys.
     if (
       !isr ||
       request.method !== "GET" ||
-      (url.search !== "" && !isImageEndpoint)
+      (!isImageEndpoint && (url.search !== "" || pathname.includes("?")))
     ) {
       const routeData = app.match(request);
       const response = await app.render(request, {
