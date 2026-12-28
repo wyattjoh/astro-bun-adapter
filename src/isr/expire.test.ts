@@ -111,3 +111,46 @@ test("expireAll discards unfinished page bodies but keeps pending image renders"
     await rm(cacheDir, { recursive: true, force: true });
   }
 });
+
+test("requests waiting on an expired render share it instead of rendering again", async () => {
+  const cacheDir = join(tmpdir(), crypto.randomUUID());
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let renders = 0;
+  const isr = createISRHandler({
+    origin: async () => {
+      const value = `render-${++renders}`;
+      await gate;
+      return new Response(value, {
+        headers: { "cache-control": "s-maxage=60" },
+      });
+    },
+    cacheDir,
+    buildId: "test",
+    maxByteSize: 1024,
+    preFillMemoryCache: false,
+    imageEndpointRoute: "/_image",
+  });
+  const read = async () =>
+    (await isr(new Request("http://localhost/page"), "/page")).text();
+  try {
+    const waiting = [read(), read(), read()];
+    await Bun.sleep(25);
+    await isr.cache.expire("/page");
+    release();
+    expect(await Promise.all(waiting)).toEqual([
+      "render-1",
+      "render-1",
+      "render-1",
+    ]);
+    expect(renders).toBe(1);
+    // The expired render was not stored.
+    expect(await read()).toBe("render-2");
+  } finally {
+    release();
+    await isr.shutdown();
+    await rm(cacheDir, { recursive: true, force: true });
+  }
+});

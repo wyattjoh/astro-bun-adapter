@@ -127,8 +127,9 @@ function renderToEntry(
     const entryPromise = clone.arrayBuffer().then(async (buf) => {
       const body = new Uint8Array(buf);
       const entry = buildCacheEntry(cacheKey, headers, status, body);
-      if (entry) {
-        if (!isCurrent()) return undefined;
+      // An expired render is not stored, but requests already waiting on it
+      // still receive its entry rather than each rendering again.
+      if (entry && isCurrent()) {
         log(
           `ISR cached ${cacheKey} (s-maxage=${entry.sMaxAge}, swr=${entry.swr})`
         );
@@ -176,6 +177,9 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
     preFillMemoryCache,
   });
 
+  const revalidating = new Map<string, { expired: boolean }>();
+  const inflight = new Map<string, Promise<ISRCacheEntry | undefined>>();
+
   function expire(key: string) {
     // Detach foreground work so the next request can render immediately.
     // Keep the background lock until its owner settles, but discard its write.
@@ -184,9 +188,6 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
     if (refresh) refresh.expired = true;
     return cache.delete(key);
   }
-
-  const revalidating = new Map<string, { expired: boolean }>();
-  const inflight = new Map<string, Promise<ISRCacheEntry | undefined>>();
 
   const handler = (async (request, cacheKey) => {
     const entry = await cache.get(cacheKey);
