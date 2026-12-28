@@ -47,7 +47,7 @@ export function buildImageCacheKey(
   return qs ? `${pathname}?${qs}` : pathname;
 }
 
-/** Astro normalizes the route prefix with both leading and trailing slashes. */
+/** Astro requires the route prefix to have leading and trailing slashes. */
 export function computeServerIslandsPrefix(
   base: string,
   routePrefix = "/_server-islands/"
