@@ -340,6 +340,11 @@ describe("ISR routing", () => {
     expect(await get("/products")).toEqual({ status: "HIT", body: "all" });
   });
 
+  test("a trailing ? with no query shares the page's cache entry", async () => {
+    await get("/products");
+    expect(await get("/products?")).toEqual({ status: "HIT", body: "all" });
+  });
+
   test("only the image endpoint gets normalized image query keys", async () => {
     expect((await get("/_image?href=photo.jpg&w=100")).status).toBe("MISS");
     expect((await get("/_image-gallery?page=2")).status).toBe("BYPASS");
