@@ -19,6 +19,14 @@
 
 * add on-demand ISR cache expiration API ([a659f5c](https://github.com/wyattjoh/astro-bun-adapter/commit/a659f5c6974590105403209ff05626c14422fd34))
 
+## [2.2.2](https://github.com/wyattjoh/astro-bun-adapter/compare/astro-bun-adapter-v2.2.1...astro-bun-adapter-v2.2.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* serve prerendered pages at their trailing-slash URL ([b154a2f](https://github.com/wyattjoh/astro-bun-adapter/commit/b154a2f72391b5f8445c6606725beed5a62fde22))
+* serve static files under the base path ([c2aff85](https://github.com/wyattjoh/astro-bun-adapter/commit/c2aff852659cbf1f303927d1d7dce1db189437a9))
+
 ## [2.2.1](https://github.com/wyattjoh/astro-bun-adapter/compare/astro-bun-adapter-v2.2.0...astro-bun-adapter-v2.2.1) (2026-12-28)
 
 
