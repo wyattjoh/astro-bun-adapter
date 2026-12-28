@@ -8,6 +8,7 @@ import {
   imageEndpointRoute,
   isr as isrConfig,
 } from "virtual:@wyattjoh/astro-bun-adapter/config";
+import { App } from "astro/app";
 import { createApp } from "astro/app/entrypoint";
 import { setGetEnv } from "astro/env/setup";
 import { registerCache } from "./cache.ts";
@@ -65,6 +66,45 @@ export function computeImageEndpointPath(base: string, route: string): string {
   const baseWithoutTrailing = base.endsWith("/") ? base.slice(0, -1) : base;
   const routeWithLeadingSlash = route.startsWith("/") ? route : `/${route}`;
   return `${baseWithoutTrailing}${routeWithLeadingSlash}`;
+}
+
+/** The first value of a comma-separated proxy header, if it has one. */
+function firstHeaderValue(request: Request, name: string): string | undefined {
+  return request.headers.get(name)?.split(",")[0].trim() || undefined;
+}
+
+/**
+ * Resolve the visitor's address. `X-Forwarded-For` is only trusted when
+ * `X-Forwarded-Host` matches `security.allowedDomains`, which is Astro's sign
+ * that the request came through a configured proxy. Anything else gets the
+ * socket address.
+ */
+function resolveClientAddress(
+  request: Request,
+  url: URL,
+  socketAddress: string | undefined
+): string | undefined {
+  const forwardedFor = firstHeaderValue(request, "x-forwarded-for");
+  const forwardedHost = firstHeaderValue(request, "x-forwarded-host");
+  if (!forwardedFor || !forwardedHost) return socketAddress;
+
+  // As in Astro, a forwarded port counts towards patterns that name a port.
+  const port = firstHeaderValue(request, "x-forwarded-port");
+  const hosts = port
+    ? [`${forwardedHost.replace(/:\d+$/, "")}:${port}`, forwardedHost]
+    : [forwardedHost];
+  const protocols = [
+    firstHeaderValue(request, "x-forwarded-proto"),
+    url.protocol.slice(0, -1),
+  ];
+  const trusted = hosts.some((host) =>
+    protocols.some(
+      (protocol) =>
+        protocol !== undefined &&
+        App.validateForwardedHost(host, manifest.allowedDomains, protocol)
+    )
+  );
+  return trusted ? forwardedFor : socketAddress;
 }
 
 const app = createApp();
@@ -172,9 +212,12 @@ const server = Bun.serve({
       }
     }
 
-    // Extract client address from Bun's server API.
-    const socketAddress = server.requestIP(request);
-    const clientAddress = socketAddress?.address;
+    // Resolved once so ISR, island and passthrough renders all agree.
+    const clientAddress = resolveClientAddress(
+      request,
+      url,
+      server.requestIP(request)?.address
+    );
 
     // Server island requests bypass ISR (encrypted query params are unique per request).
     if (pathname.startsWith(serverIslandsPrefix)) {
