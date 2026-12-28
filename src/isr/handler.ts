@@ -44,8 +44,8 @@ function declineReason(
   return onlyEncoding && !encoded ? undefined : `Vary: ${vary}`;
 }
 
-/** Parse `Cache-Control` from response headers and build an ISR cache entry if `s-maxage` is set. */
-function buildCacheEntry(
+/** Entry metadata for a response ISR may cache, decided from its headers before the body is read. */
+function buildCacheMetadata(
   cacheKey: string,
   headers: [string, string][],
   response: Response,
@@ -80,6 +80,19 @@ function buildCacheEntry(
   };
 }
 
+/**
+ * Copy a stream chunk into bytes of its own. Bun streams also yield strings,
+ * ArrayBuffers and views, and an origin may reuse the buffer it enqueued.
+ */
+function toBytes(chunk: unknown): Uint8Array {
+  if (typeof chunk === "string") return new TextEncoder().encode(chunk);
+  const view = ArrayBuffer.isView(chunk)
+    ? new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength)
+    : new Uint8Array(chunk as ArrayBuffer);
+  // `Buffer.prototype.slice` shares memory, so slice a plain Uint8Array.
+  return view.slice();
+}
+
 /** Stop reading the cache branch of a stream as soon as it exceeds the budget. */
 async function readBody(response: Response, limit: number) {
   const reader = response.clone().body?.getReader();
@@ -90,13 +103,14 @@ async function readBody(response: Response, limit: number) {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      size += value.byteLength;
+      const chunk = toBytes(value);
+      size += chunk.byteLength;
       if (size > limit) {
         // Waiting for tee cancellation can block until the client finishes.
         void reader.cancel().catch(() => {});
         return undefined;
       }
-      chunks.push(value);
+      chunks.push(chunk);
     }
   } finally {
     reader.releaseLock();
@@ -159,7 +173,7 @@ function renderToEntry(
       }
     }
 
-    const metadata = buildCacheEntry(
+    const metadata = buildCacheMetadata(
       cacheKey,
       headers,
       response,
@@ -263,6 +277,12 @@ export function createISRHandler(options: ISRHandlerOptions): ISRHandler {
             "STALE",
             imageEndpointRoute
           );
+          // Nobody reads a refresh response, so cancel it. An unread stream
+          // would leave an uncached render suspended. Not awaited: a tee branch
+          // settles its cancel only when the other branch is done too.
+          result.streaming
+            .then((response) => response.body?.cancel())
+            .catch(() => {});
           // No foreground caller awaits the streaming branch during refresh.
           // An origin failure rejects both promises.
           Promise.all([result.streaming, result.entry])
