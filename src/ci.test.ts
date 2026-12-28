@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 import pkg from "../package.json";
 
 type Workflow = {
@@ -23,4 +24,19 @@ test.each(
     .flatMap((range) => [range.slice(1), range])
 )("CI tests astro %s", (astro) => {
   expect(rows.map((row) => row.astro)).toContain(astro);
+});
+
+// A tag or branch can move to other code. GitHub's own actions keep their tags.
+test("workflows pin third-party actions to a commit SHA", async () => {
+  const cwd = join(import.meta.dir, "../.github/workflows");
+  const unpinned: string[] = [];
+  for await (const name of new Bun.Glob("*.{yml,yaml}").scan(cwd)) {
+    const source = await Bun.file(join(cwd, name)).text();
+    for (const [, uses] of source.matchAll(/^[\s-]*uses:\s*(.+)$/gm)) {
+      if (uses.startsWith("actions/")) continue;
+      if (/^[^@\s]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/.test(uses)) continue;
+      unpinned.push(`${name}: ${uses}`);
+    }
+  }
+  expect(unpinned).toEqual([]);
 });
