@@ -14,3 +14,14 @@ describe("astro peer dependency", () => {
     expect(Bun.semver.satisfies(version, range)).toBe(false);
   });
 });
+
+// Older releases return broken pages: they cannot stream an async iterable.
+test("the declared Bun range starts at the first release that renders pages", async () => {
+  const range = pkg.engines.bun;
+  expect(Bun.semver.satisfies("1.0.26", range)).toBe(false);
+  expect(Bun.semver.satisfies("1.0.27", range)).toBe(true);
+  const readme = await Bun.file(
+    new URL("../README.md", import.meta.url)
+  ).text();
+  expect(readme).toContain(`Bun \`${range}\``);
+});

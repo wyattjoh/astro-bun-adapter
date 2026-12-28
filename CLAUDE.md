@@ -87,6 +87,8 @@ Choose the commit type carefully. Only `feat` and `fix` (plus breaking changes) 
 
 The `astro` peer range covers Astro 6 and 7 (`^6.3.1 || ^7.1.3`). Dependabot raises it together with the `astro` dev dependency, which drops older majors from a release without a code change (this happened in 2.1.2). `src/package.test.ts` fails when that happens: restore the range unless the drop is intended.
 
+`engines.bun` starts at 1.0.27, the first release that renders `.astro` pages. Older ones cannot stream an async iterable `Response` body. CI tests from 1.3.13.
+
 ## Build Output
 
 - `dist/` contains TypeScript declarations and bundled JS (from `bunup`)
