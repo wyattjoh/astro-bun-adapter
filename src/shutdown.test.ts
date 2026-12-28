@@ -2,20 +2,21 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
-const fixture = join(import.meta.dir, "fixtures", "shutdown-server.ts");
+import { startStubServer } from "./fixtures/start-stub-server.ts";
 
 /** Start the fixture server, run `body` against it, then clean up. */
 async function withServer(
   timing: Record<string, number>,
-  body: (server: Awaited<ReturnType<typeof start>>) => Promise<void>,
+  body: (server: Awaited<ReturnType<typeof startStubServer>>) => Promise<void>,
   prepare?: (root: string) => Promise<unknown>
 ) {
   const root = await mkdtemp(join(tmpdir(), "server-shutdown-"));
   await writeFile(join(root, "static-manifest.json"), "{}");
   await writeFile(join(root, "build-id"), "test");
   await prepare?.(root);
-  const server = await start(root, timing);
+  const server = await startStubServer(root, {
+    SHUTDOWN_TIMING: JSON.stringify(timing),
+  });
   try {
     await body(server);
   } finally {
@@ -25,47 +26,9 @@ async function withServer(
   }
 }
 
-async function start(root: string, timing: Record<string, number>) {
-  const child = Bun.spawn([process.execPath, fixture], {
-    env: {
-      ...process.env,
-      PORT: "0",
-      HOST: "127.0.0.1",
-      FIXTURE_DIR: root,
-      SHUTDOWN_TIMING: JSON.stringify(timing),
-    },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const reader = child.stdout.getReader();
-  let output = "";
-  const printed = async (pattern: RegExp) => {
-    let match = output.match(pattern);
-    while (!match) {
-      const { done, value } = await reader.read();
-      if (done) throw new Error(`server exited: ${output}`);
-      output += new TextDecoder().decode(value);
-      match = output.match(pattern);
-    }
-    return match;
-  };
-  const [, port] = await printed(/PORT (\d+)/);
-  return {
-    child,
-    printed,
-    get: (path: string, init?: RequestInit) =>
-      fetch(`http://127.0.0.1:${port}${path}`, init),
-    /** Paths flushed to the on-disk index. */
-    saved: async () =>
-      Object.values(
-        await Bun.file(join(root, "isr-cache", "test", "index.json")).json()
-      ),
-  };
-}
-
 /** Request a path whose response stays open, and read its first chunk. */
 async function open(
-  server: Awaited<ReturnType<typeof start>>,
+  server: Awaited<ReturnType<typeof startStubServer>>,
   path: string,
   signal?: AbortSignal
 ) {
