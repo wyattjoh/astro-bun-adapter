@@ -608,4 +608,27 @@ describe("PersistentLRUCache", () => {
       cache2.destroy();
     });
   });
+
+  test("delete — a disk read in progress does not restore the entry", async () => {
+    const options = {
+      maxByteSize: 1024,
+      cacheDir: testCacheDir(),
+      buildId: BUILD_ID,
+      preFillMemoryCache: false,
+    };
+    const previous = new PersistentLRUCache(options);
+    await previous.set("a", makeEntry(100));
+    await previous.save();
+
+    const cache = new PersistentLRUCache(options);
+    // Wait for the index, so the next read goes straight to disk.
+    await cache.get("missing");
+    const read = cache.get("a");
+    await cache.delete("a");
+    // The request that was already reading may still get the old entry.
+    await read;
+
+    expect(await cache.get("a")).toBeUndefined();
+    await cache.destroy();
+  });
 });
