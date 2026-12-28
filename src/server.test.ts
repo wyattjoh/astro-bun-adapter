@@ -49,9 +49,20 @@ const { serverDir } = makeTempAdapterDir(
       },
       filePath: "index.html",
     },
+    "/404.html": {
+      headers: {
+        etag: '"def456"',
+        "content-type": "text/html",
+        "content-length": "9",
+        "cache-control": "public, max-age=86400, must-revalidate",
+        "content-security-policy": "default-src 'self'",
+      },
+      filePath: "404.html",
+    },
   },
   "test-build-id"
 );
+writeFileSync(join(serverDir, "..", "client", "404.html"), "not found");
 
 const mockLogger = {
   info: mock((_msg: string) => {}),
@@ -424,6 +435,41 @@ describe("server island routing", () => {
     ).fetch(new Request("http://localhost/custom/slots/Island"), server);
     expect(response.headers.get("x-astro-cache")).toBe("BYPASS");
   });
+});
+
+// ---------------------------------------------------------------------------
+// Tests for prerendered error pages
+// ---------------------------------------------------------------------------
+
+describe("prerendered error pages", () => {
+  for (const [name, method, path] of [
+    ["an ISR render", "GET", "/missing-isr"],
+    ["a passthrough render", "POST", "/missing-post"],
+    ["a server island render", "GET", "/custom/slots/Missing"],
+  ]) {
+    test(`${name} reads the page from disk`, async () => {
+      const url = `http://localhost${path}`;
+      await fetchHandler(new Request(url, { method }));
+      const calls = mockApp.render.mock.calls as unknown as [
+        Request,
+        { prerenderedErrorPageFetch: (url: string) => Promise<Response> },
+      ][];
+      const options = calls.find(([request]) => request.url === url)?.[1];
+      // Nothing listens on this origin, so only a disk read can succeed.
+      const fetchPage = options?.prerenderedErrorPageFetch;
+      const page = await fetchPage?.("http://localhost/404.html");
+      expect(await page?.text()).toBe("not found");
+      expect(page?.headers.get("content-security-policy")).toBe(
+        "default-src 'self'"
+      );
+      // They describe the page's own URL, not the missing one.
+      expect(page?.headers.has("cache-control")).toBe(false);
+      expect(page?.headers.has("etag")).toBe(false);
+
+      const none = await fetchPage?.("http://localhost/500.html");
+      expect(none?.status).toBe(404);
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------
