@@ -19,6 +19,31 @@
 
 * add on-demand ISR cache expiration API ([a659f5c](https://github.com/wyattjoh/astro-bun-adapter/commit/a659f5c6974590105403209ff05626c14422fd34))
 
+## [2.2.0](https://github.com/wyattjoh/astro-bun-adapter/compare/astro-bun-adapter-v2.1.3...astro-bun-adapter-v2.2.0) (2026-12-28)
+
+
+### Features
+
+* expose idleTimeout and maxRequestBodySize for Bun.serve ([e8998dc](https://github.com/wyattjoh/astro-bun-adapter/commit/e8998dcf2b799bee52d055ac8f0670e5db98d997))
+
+
+### Bug Fixes
+
+* drain active requests before shutting down the Bun server ([003e6b1](https://github.com/wyattjoh/astro-bun-adapter/commit/003e6b11ca691cf2590712db87aa95ebd38c4cc8))
+* **isr:** bypass the page cache for requests with query strings ([2f7bb37](https://github.com/wyattjoh/astro-bun-adapter/commit/2f7bb374c06d7acdbb21a91fb94181f8954cef9a))
+* **isr:** expire persisted pages before the disk index has loaded ([a7ce122](https://github.com/wyattjoh/astro-bun-adapter/commit/a7ce12204a6ccc8a28c41fab56c60133bb7a690d))
+* **isr:** handle failed background revalidation without unhandled rejections ([e2fa64e](https://github.com/wyattjoh/astro-bun-adapter/commit/e2fa64e64428e2bebb34016269045463634f3f00))
+* **isr:** keep an expired entry from returning through a pending disk read ([7d4891b](https://github.com/wyattjoh/astro-bun-adapter/commit/7d4891bc2e3e571d1d8655c5e3a0c62e6641bb3d))
+* **isr:** keep page paths with an encoded ? out of image cache keys ([8c7020f](https://github.com/wyattjoh/astro-bun-adapter/commit/8c7020f15b948a09d711c74db60609db074996d9))
+* **isr:** never cache 5xx responses ([33508ef](https://github.com/wyattjoh/astro-bun-adapter/commit/33508efc4ab93bc3588b29d622ae092f95db43bf))
+* **isr:** pass the client address to Astro on origin renders ([0c2a4e3](https://github.com/wyattjoh/astro-bun-adapter/commit/0c2a4e3f72b0059544c559b11fbb1ac9b5ab86db))
+* **isr:** prevent pending renders from repopulating expired paths ([4460839](https://github.com/wyattjoh/astro-bun-adapter/commit/4460839d2907981cec499f40ae91d103dc45235d))
+* **isr:** skip buffering and waiting on uncacheable streams ([f908995](https://github.com/wyattjoh/astro-bun-adapter/commit/f90899547e7cdc446d4d9ebad26039472fa08243))
+* **isr:** skip shared caching for varying and private responses ([f3b303a](https://github.com/wyattjoh/astro-bun-adapter/commit/f3b303ab56f0a07be922c34dd9cfaf3451964f43))
+* require Bun 1.0.27, the first release that renders pages ([bf41054](https://github.com/wyattjoh/astro-bun-adapter/commit/bf410545f98607762174334fa9dfbdd24fce0627))
+* respect Astro's serverIslands.routePrefix when bypassing ISR ([c748666](https://github.com/wyattjoh/astro-bun-adapter/commit/c748666c8189717af4e4959b03f2c2374d1cbee3))
+* use the forwarded client address behind a trusted proxy ([09a5b9b](https://github.com/wyattjoh/astro-bun-adapter/commit/09a5b9b03831e3700976996df3209ce43d9a6787))
+
 ## [2.1.3](https://github.com/wyattjoh/astro-bun-adapter/compare/astro-bun-adapter-v2.1.2...astro-bun-adapter-v2.1.3) (2026-12-27)
 
 
