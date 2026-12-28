@@ -29,7 +29,7 @@ export default defineConfig({
 });
 ```
 
-Build the site and start the generated server with Bun. Deploy the client and server output together, including the hidden `server/.astro-bun-adapter` directory.
+Build the site and start the generated server with Bun. Deploy the client and server output together, including the hidden `server/.astro-bun-adapter` directory. The output can run from a different path or machine than the one that built it. Keep the layout and names inside it, and install the runtime dependencies next to it.
 
 ```bash
 bun run build
@@ -105,6 +105,7 @@ adapter: bun({
 }),
 ```
 
+- A custom `cacheDir` is used as written. A path computed in `astro.config.mjs` keeps the build machine's location, and a relative path resolves against the server's working directory. The default moves with the build output.
 - Responses must include `Cache-Control: s-maxage=N` to be cached. Stale entries within the `stale-while-revalidate` window are served immediately while revalidating in the background.
 - Only enable shared caching for public content. ISR keeps one entry per path, so responses with `Set-Cookie`, a `private`, `no-store`, or `no-cache` directive, or a `Vary` header are not cached, including at the image endpoint. The exception is `Vary: Accept-Encoding` on a response without `Content-Encoding`. Do not mark personalized pages as public even if some responses set cookies. The ISR debug namespace logs why a response was declined.
 - Page requests with a non-empty query string bypass ISR. For example, `/products?page=2` renders independently of `/products` and `/products?page=1`. This includes tracking parameters such as `utm_source`. Page paths that contain an encoded `?` (`%3F`) bypass it too. The image endpoint retains its normalized query keys.
