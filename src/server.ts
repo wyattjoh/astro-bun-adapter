@@ -159,6 +159,29 @@ const serverIslandsPrefix = computeServerIslandsPrefix(
 );
 const imageEndpointPath = computeImageEndpointPath(base, imageEndpointRoute);
 
+/**
+ * Answer Astro's request for a prerendered 404 or 500 page from disk. By default
+ * Astro fetches the page over HTTP, and Astro 7 replaces an unlisted host with
+ * `localhost` on the default port, where this server is not listening.
+ */
+async function prerenderedErrorPageFetch(url: string): Promise<Response> {
+  const basePath = base.endsWith("/") ? base.slice(0, -1) : base;
+  const { pathname } = new URL(url);
+  const meta = staticManifest.get(
+    pathname.startsWith(`${basePath}/`)
+      ? pathname.slice(basePath.length)
+      : pathname
+  );
+  if (!meta) return new Response(null, { status: 404 });
+
+  const headers = new Headers(meta.headers);
+  // These describe the page's own URL, not the one that failed.
+  for (const name of ["cache-control", "content-length", "etag"]) {
+    headers.delete(name);
+  }
+  return new Response(Bun.file(join(clientDir, meta.filePath)), { headers });
+}
+
 /** SSR request handler. */
 export const handler = async (
   request: Request,
@@ -168,6 +191,7 @@ export const handler = async (
     addCookieHeader: true,
     routeData: app.match(request),
     clientAddress,
+    prerenderedErrorPageFetch,
   });
 };
 
@@ -243,11 +267,7 @@ const server = Bun.serve({
 
     // Server island requests bypass ISR (encrypted query params are unique per request).
     if (pathname.startsWith(serverIslandsPrefix)) {
-      const response = await app.render(request, {
-        addCookieHeader: true,
-        routeData: app.match(request),
-        clientAddress,
-      });
+      const response = await handler(request, clientAddress);
       response.headers.set(CACHE_HEADER, "BYPASS");
       return response;
     }
@@ -261,12 +281,7 @@ const server = Bun.serve({
       request.method !== "GET" ||
       (!isImageEndpoint && (url.search !== "" || pathname.includes("?")))
     ) {
-      const routeData = app.match(request);
-      const response = await app.render(request, {
-        addCookieHeader: true,
-        routeData,
-        clientAddress,
-      });
+      const response = await handler(request, clientAddress);
       response.headers.set(CACHE_HEADER, "BYPASS");
       return response;
     }
