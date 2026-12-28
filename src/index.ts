@@ -151,7 +151,7 @@ export default function bun(
                   : "astro/assets/endpoint/node"),
             },
           },
-          // Older Astro 7 types only accept session objects. Leave an explicit
+          // Astro 6 and older Astro 7 types only accept session objects. Leave an explicit
           // false in place on versions that support disabling sessions.
           ...(typeof currentConfig.session === "boolean"
             ? {}
