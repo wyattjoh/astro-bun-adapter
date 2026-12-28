@@ -1,7 +1,7 @@
 /**
  * Adapter-specific options passed to the server entrypoint via a Vite virtual
- * module at build time. Runtime values like `buildClientDir` and
- * `buildServerDir` come from `app.manifest` instead.
+ * module at build time. The client and server directories are located at runtime
+ * instead, so the build output can be moved.
  */
 export interface AdapterOptions {
   /** Hostname or boolean (`true` = `"0.0.0.0"`, `false` = `"localhost"`). */

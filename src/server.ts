@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   adapterDir as adapterDirRelative,
@@ -108,13 +108,33 @@ function resolveClientAddress(
   return trusted ? forwardedFor : socketAddress;
 }
 
+/**
+ * Find the server output directory this code runs from: the nearest parent that
+ * holds the static manifest. Works from `entry.mjs` and from a nested chunk.
+ */
+function findServerDir(): string | undefined {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  while (!existsSync(join(dir, adapterDirRelative, "static-manifest.json"))) {
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+  return dir;
+}
+
 const app = createApp();
 const logger = app.adapterLogger;
 const { manifest } = app;
 
-// Resolve dirs from the manifest URL objects.
-const clientDir = fileURLToPath(manifest.buildClientDir);
-const serverDir = fileURLToPath(manifest.buildServerDir);
+// Before Astro 7.5 the manifest holds the build machine's absolute paths. Only
+// their relation to each other survives a move, so the server directory is
+// located at runtime and the client directory is resolved from it.
+const builtServerDir = fileURLToPath(manifest.buildServerDir);
+const serverDir = findServerDir() ?? builtServerDir;
+const clientDir = resolve(
+  serverDir,
+  relative(builtServerDir, fileURLToPath(manifest.buildClientDir))
+);
 const adapterDir = join(serverDir, adapterDirRelative);
 // Astro versions before 7.5 omit serverIslandRoutePrefix from the manifest.
 const {
