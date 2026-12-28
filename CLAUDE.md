@@ -34,7 +34,8 @@ Source files in `src/`:
 
 ## Key Design Decisions
 
-- CI checks the declared minimum and the newest compatible release of both Astro 6 and Astro 7 with Bun 1.3.13 and latest. Keep the package ranges independent of the test matrix. `src/ci.test.ts` fails when a major in the peer range is missing from the matrix.
+- CI checks the declared minimum and the newest compatible release of both Astro 6 and Astro 7 with Bun 1.3.13 and latest. Keep the package ranges independent of the test matrix. `src/ci.test.ts` fails when a major in the peer range is missing from the matrix on either Bun version.
+- `bun.lock` is committed, and the Verify and release jobs install with `--frozen-lockfile`, so a release is built with the locked versions. That flag exits 0 when the lockfile is missing, so `src/ci.test.ts` checks that it is tracked and matches `package.json`, which also catches the stale cases the flag accepts. The compatibility rows delete it first: `bun add astro@^7.1.3` would otherwise keep the locked Astro. They therefore test the newest Astro and the newest transitive dependencies.
 - Workflows pin third-party actions to a full commit SHA with the exact release in a trailing comment (`owner/action@<sha> # v1.2.3`). Dependabot updates both. GitHub's own `actions/*` keep their tags. `src/ci.test.ts` fails when a `uses:` line breaks this.
 - When the user disables sessions, omit the session patch entirely so the same integration typechecks on Astro 6 and earlier Astro 7 releases.
 - Build hooks run under **Node**, so `manifest.ts` must use `node:` APIs, not Bun APIs.
@@ -88,6 +89,8 @@ Choose the commit type carefully. Only `feat` and `fix` (plus breaking changes) 
 - **`cbor2`** — CBOR serialization for ISR disk persistence
 - **`debug`** — Structured debug logging (namespace: `@wyattjoh/astro-bun-adapter:*`)
 - **`mrmime`** — MIME type lookup for static file serving
+
+After changing a dependency, run `bun install` and commit `bun.lock` with `package.json`. Keep its `lockfileVersion` at 1: Bun 1.3.13 cannot read version 2, which newer releases write when they create the file from scratch. They keep version 1 when they update an existing file, so do not delete it to regenerate it. `src/ci.test.ts` checks this. A version bump by release-please does not touch the file.
 
 The `astro` peer range covers Astro 6 and 7 (`^6.3.1 || ^7.1.3`). Dependabot raises it together with the `astro` dev dependency, which drops older majors from a release without a code change (this happened in 2.1.2). `src/package.test.ts` fails when that happens: restore the range unless the drop is intended.
 

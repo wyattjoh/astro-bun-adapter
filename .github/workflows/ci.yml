@@ -20,7 +20,7 @@ jobs:
           bun-version: latest
 
       - name: Install
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Typecheck
         run: bun run typecheck
@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Verify already covers latest Bun with the current Astro 7 release.
+        # Verify tests the Astro release in bun.lock. These rows resolve afresh.
         include:
           - bun: "1.3.13"
             astro: "6.3.1"
@@ -56,6 +56,8 @@ jobs:
             astro: "^7.1.3"
           - bun: latest
             astro: "7.1.3"
+          - bun: latest
+            astro: "^7.1.3"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -66,7 +68,10 @@ jobs:
           bun-version: ${{ matrix.bun }}
 
       - name: Install with selected Astro version
-        run: bun add --dev --exact "astro@${{ matrix.astro }}"
+        # With the lockfile, a range keeps the locked Astro if it matches.
+        run: |
+          rm bun.lock
+          bun add --dev --exact "astro@${{ matrix.astro }}"
 
       - run: bun run typecheck
       - run: bun run test
