@@ -8,7 +8,7 @@ An Astro adapter that runs your SSR site on Bun using `Bun.serve`.
 bun add @wyattjoh/astro-bun-adapter astro
 ```
 
-**Requirements:** Astro 6 (`>=6.3.1`) or Astro 7 (`>=7.1.3`), Bun `>=1.0.0`, and Node `>=22.12.0` (needed for the build-time integration, which runs under Node).
+**Requirements:** Astro 6 (`>=6.3.1`) or Astro 7 (`>=7.1.3`), Bun `>=1.0.27`, and Node `>=22.12.0` (needed for the build-time integration, which runs under Node).
 
 > **v2.0.0 Breaking Change:** This version requires Astro 6 or later. If you are using Astro 5, use v1.x of this adapter.
 
