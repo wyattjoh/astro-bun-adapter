@@ -45,7 +45,7 @@ Source files in `src/`:
 - ISR caching uses `s-maxage` / `stale-while-revalidate` from response `Cache-Control` headers, with background revalidation and request coalescing.
 - Requests with a non-empty query bypass page ISR before lookup and coalescing. Only the exact image endpoint uses normalized query keys. Page paths with an encoded `?` bypass too, because their decoded key could match an image key. This keeps arbitrary queries out of the disk index and preserves pathname invalidation.
 - ISR uses a two-tier cache — entries evicted from memory (L1) remain on disk (L2) and are loaded back on demand, so memory pressure doesn't lose cached data.
-- Background revalidation observes both the streaming response and the cache entry promises. Failed refreshes release the per-key lock for retry.
+- Background revalidation observes both the streaming response and the cache entry promises. Failed refreshes release the per-key lock for retry. Responses with a 5xx status are not stored, so the last good entry stays.
 - Each build writes a unique build ID; ISR cache directories are namespaced by build ID, and old build caches are vacuumed on startup.
 - Exclude `Set-Cookie`, `private`, `no-store`, `no-cache`, and `Vary` responses from shared ISR entries, including coalesced requests. `Vary: Accept-Encoding` alone is allowed when there is no `Content-Encoding`, because the adapter does not compress. Declined responses are logged under the ISR debug namespace.
 - Image endpoint responses get an `s-maxage` override because Astro hardcodes `max-age` without `s-maxage`, which would otherwise bypass ISR.

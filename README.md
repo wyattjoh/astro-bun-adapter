@@ -115,7 +115,7 @@ adapter: bun({
 - `Astro.clientAddress` is available on cache misses and during background revalidation when Bun supplies a peer address. Cache hits reuse the response across clients. Keep client-specific content out of shared cache entries.
 - Behind a reverse proxy, `Astro.clientAddress` is the first `X-Forwarded-For` value when `X-Forwarded-Host` matches Astro's [`security.allowedDomains`](https://docs.astro.build/en/reference/configuration-reference/#securityalloweddomains), on every render. Otherwise it is the address of the connecting socket. Configure your proxy to overwrite these headers, and do not expose the server directly when `allowedDomains` is set: a client can then send them itself.
 
-If a background render throws, ISR keeps serving the previous entry within its stale window. A later request can retry the refresh. Enable the ISR debug namespace to inspect refresh errors.
+Responses with a 5xx status are never cached. If a background render throws or returns one, ISR keeps serving the previous entry within its stale window. A later request can retry the refresh. Enable the ISR debug namespace to inspect refresh errors.
 
 ### On-Demand Cache Expiration (Experimental)
 

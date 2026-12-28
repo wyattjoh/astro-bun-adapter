@@ -44,13 +44,19 @@ function declineReason(
   return onlyEncoding && !encoded ? undefined : `Vary: ${vary}`;
 }
 
-/** Entry metadata for a response ISR may cache, decided from its headers before the body is read. */
+/** Entry metadata for a response ISR may cache, decided from its status and headers before the body is read. */
 function buildCacheMetadata(
   cacheKey: string,
   headers: [string, string][],
   response: Response,
   limit: number
 ): Omit<ISRCacheEntry, "body" | "cachedAt"> | undefined {
+  const { status } = response;
+  // Storing a server error would pin it and replace the last good entry.
+  if (status >= 500) {
+    log(`ISR not caching ${cacheKey} (status ${status})`);
+    return undefined;
+  }
   const ccHeader =
     headers.find(([name]) => name === "cache-control")?.[1] ?? "";
   const cc = parseCacheControl(ccHeader);
@@ -69,7 +75,6 @@ function buildCacheMetadata(
   ) {
     return undefined;
   }
-  const { status } = response;
   const swr = cc["stale-while-revalidate"] ?? 0;
 
   return {
