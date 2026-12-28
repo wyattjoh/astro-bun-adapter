@@ -87,7 +87,7 @@ adapter: bun({
 
 - Responses must include `Cache-Control: s-maxage=N` to be cached. Stale entries within the `stale-while-revalidate` window are served immediately while revalidating in the background.
 - Only enable shared caching for public content. ISR keeps one entry per path, so responses with `Set-Cookie`, a `private`, `no-store`, or `no-cache` directive, or a `Vary` header are not cached, including at the image endpoint. The exception is `Vary: Accept-Encoding` on a response without `Content-Encoding`. Do not mark personalized pages as public even if some responses set cookies. The ISR debug namespace logs why a response was declined.
-- Page requests with a non-empty query string bypass ISR. For example, `/products?page=2` renders independently of `/products` and `/products?page=1`. The image endpoint retains its normalized query keys.
+- Page requests with a non-empty query string bypass ISR. For example, `/products?page=2` renders independently of `/products` and `/products?page=1`. This includes tracking parameters such as `utm_source`. The image endpoint retains its normalized query keys.
 - Concurrent requests for the same cache key share one SSR render.
 - Image endpoint responses are automatically ISR-cacheable (the adapter adds `s-maxage` to Astro's image `Cache-Control`).
 - The cache survives restarts: evicted entries stay on disk and reload on demand. Each build gets its own cache namespace, and old caches are cleaned up automatically.
