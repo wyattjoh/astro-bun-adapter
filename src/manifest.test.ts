@@ -138,6 +138,28 @@ describe("generateStaticManifest", () => {
     );
   });
 
+  test("route headers keyed with a trailing slash reach the page", async () => {
+    // Astro keys pages of a dynamic route this way when `trailingSlash` is "always".
+    const clientDir = testDir();
+    const outDir = testDir();
+
+    mkdirSync(join(clientDir, "blog", "post"), { recursive: true });
+    writeFileSync(join(clientDir, "blog", "post", "index.html"), "post");
+
+    await generateStaticManifest(
+      clientDir,
+      outDir,
+      "_astro",
+      { "/blog/post/": { "Content-Security-Policy": "default-src 'self'" } },
+      "public, max-age=86400, must-revalidate"
+    );
+
+    const manifest = readManifest(outDir);
+    expect(manifest["/blog/post"].headers["content-security-policy"]).toBe(
+      "default-src 'self'"
+    );
+  });
+
   test("route-level Content-Type does not duplicate the mrmime-derived one", async () => {
     // Regression: Astro 6 emits a lowercase `content-type` in routeHeaders for
     // prerendered HTML routes. Combined with the uppercase `Content-Type` the

@@ -99,7 +99,10 @@ export async function generateStaticManifest(
       );
 
       // Route-level headers (e.g. CSP, CORS) override defaults.
-      const routeEntry = routeHeaders?.[filePathToRoute(pathname)];
+      // Astro keys pages of a dynamic route with a trailing slash when
+      // `trailingSlash` is "always".
+      const route = filePathToRoute(pathname);
+      const routeEntry = routeHeaders?.[route] ?? routeHeaders?.[`${route}/`];
       if (routeEntry) {
         for (const [key, value] of Object.entries(routeEntry)) {
           h.set(key, value);

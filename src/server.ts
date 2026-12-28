@@ -151,9 +151,11 @@ const adapterDir = join(serverDir, adapterDirRelative);
 // Astro versions before 7.5 omit serverIslandRoutePrefix from the manifest.
 const {
   base,
+  trailingSlash,
   serverIslandRoutePrefix,
 }: {
   base: string;
+  trailingSlash: "always" | "never" | "ignore";
   serverIslandRoutePrefix?: string;
 } = manifest;
 
@@ -188,21 +190,85 @@ async function prerenderedErrorPageFetch(url: string): Promise<Response> {
   return new Response(Bun.file(join(clientDir, meta.filePath)), { headers });
 }
 
+/** Look up a file by its path, or a page by its route with or without a slash. */
+function lookUp(
+  path: string
+): { meta: ManifestEntry; isPage: boolean } | undefined {
+  // Pages are keyed without the slash. `//` is not the index.
+  const key = /[^/]\/$/.test(path) ? path.slice(0, -1) : path;
+  const meta = staticManifest.get(key);
+  if (!meta) return undefined;
+  const isPage = key !== `/${meta.filePath}`;
+  // A file such as `/hello.txt` has no form with a slash.
+  return isPage || key === path ? { meta, isPage } : undefined;
+}
+
+/**
+ * Where Astro redirects an encoded pathname to follow `trailingSlash`, or the
+ * pathname itself if it does not redirect. Mirrors its trailing-slash handler,
+ * which skips internal paths and adds no slash after a file extension.
+ */
+function canonicalPathname(pathname: string): string {
+  if (/^\/(?:[_@./]|$)/.test(pathname)) return pathname;
+  if (trailingSlash === "never") return pathname.replace(/\/$/, "");
+  if (trailingSlash === "ignore" || pathname.endsWith("/")) return pathname;
+  return /\/[^/]+\.\w+$/.test(pathname) ? pathname : `${pathname}/`;
+}
+
 /**
  * Find the static file for a decoded request pathname, with or without the base.
+ * `redirects` marks a page in the form `trailingSlash` does not allow, which
+ * Astro should redirect. The index is served in both forms, and so are paths
+ * without the base, which the redirect would lose.
+ *
  * A proxy may strip the base, so a public directory named like it can match the
  * pathname as sent. Under the base that path belongs to a route if there is one.
  */
 function findStaticFile(
   request: Request,
+  url: URL,
   pathname: string
-): ManifestEntry | undefined {
+): { meta: ManifestEntry; redirects: boolean } | undefined {
+  const canonical = canonicalPathname(url.pathname);
   const strippedPath = stripBase(pathname, base);
-  const meta = staticManifest.get(strippedPath);
-  if (meta || strippedPath === pathname) return meta;
+  const found = lookUp(strippedPath);
+  if (found) {
+    const servesBothForms =
+      !found.isPage ||
+      strippedPath === "/" ||
+      (base !== "/" && strippedPath === pathname);
+    return {
+      meta: found.meta,
+      redirects: !servesBothForms && canonical !== url.pathname,
+    };
+  }
+  if (strippedPath === pathname) return undefined;
 
-  const asSent = staticManifest.get(pathname);
-  return asSent && !app.match(request) ? asSent : undefined;
+  const asSent = lookUp(pathname);
+  if (!asSent) return undefined;
+  // Astro only matches a route in the form it redirects to.
+  const canonicalUrl = new URL(url);
+  canonicalUrl.pathname = canonical;
+  return app.match(new Request(canonicalUrl.href, request))
+    ? undefined
+    : { meta: asSent.meta, redirects: false };
+}
+
+/** Answer a request with a static file, or with a 304 if the client has it. */
+function serveStatic(request: Request, meta: ManifestEntry): Response {
+  const headers = new Headers(meta.headers);
+  headers.set(CACHE_HEADER, "STATIC");
+
+  if (request.headers.get("if-none-match") === headers.get("etag")) {
+    headers.delete("Content-Length");
+    headers.delete("Content-Type");
+    return new Response(null, { status: 304, headers });
+  }
+
+  return new Response(Bun.file(join(clientDir, meta.filePath)), {
+    status: 200,
+    headers,
+  });
 }
 
 /** SSR request handler. */
@@ -261,24 +327,12 @@ const server = Bun.serve({
       return new Response("Bad Request", { status: 400 });
     }
 
-    if (request.method === "GET" || request.method === "HEAD") {
-      const meta = findStaticFile(request, pathname);
-
-      if (meta) {
-        const headers = new Headers(meta.headers);
-        headers.set(CACHE_HEADER, "STATIC");
-
-        if (request.headers.get("if-none-match") === headers.get("etag")) {
-          headers.delete("Content-Length");
-          headers.delete("Content-Type");
-          return new Response(null, { status: 304, headers });
-        }
-
-        return new Response(Bun.file(join(clientDir, meta.filePath)), {
-          status: 200,
-          headers,
-        });
-      }
+    const staticFile =
+      request.method === "GET" || request.method === "HEAD"
+        ? findStaticFile(request, url, pathname)
+        : undefined;
+    if (staticFile && !staticFile.redirects) {
+      return serveStatic(request, staticFile.meta);
     }
 
     // Resolved once so ISR, island and passthrough renders all agree.
@@ -287,6 +341,20 @@ const server = Bun.serve({
       url,
       server.requestIP(request)?.address
     );
+
+    if (staticFile) {
+      // A custom fetch handler may leave out Astro's trailing-slash redirect. The
+      // path then has no route: Astro 7 answers 404 and Astro 6 throws.
+      const response = await handler(request, clientAddress).catch(
+        () => undefined
+      );
+      if (!response?.headers.has("location")) {
+        await response?.body?.cancel();
+        return serveStatic(request, staticFile.meta);
+      }
+      response.headers.set(CACHE_HEADER, "BYPASS");
+      return response;
+    }
 
     // Server island requests bypass ISR (encrypted query params are unique per request).
     if (pathname.startsWith(serverIslandsPrefix)) {

@@ -1,6 +1,7 @@
 // Runs server.ts in a process of its own, with the Astro app and the virtual
 // config stubbed, so shutdown.test.ts can send it real signals and base.test.ts
-// can set a base path, which server.ts reads once at import.
+// and trailing-slash.test.ts can set `base` and `trailingSlash`, which server.ts
+// reads once at import.
 import { pathToFileURL } from "node:url";
 
 const root = process.env.FIXTURE_DIR as string;
@@ -19,8 +20,26 @@ function openStream(headers: Record<string, string>): Response {
   );
 }
 
+/** Where Astro's trailing-slash redirect would send a pathname, if anywhere. */
+function redirectTarget(pathname: string): string | undefined {
+  const slashed = pathname.endsWith("/");
+  switch (process.env.FIXTURE_REDIRECTS) {
+    case "throw":
+      throw new Error("no route");
+    case "always":
+      return slashed ? undefined : `${pathname}/`;
+    case "never":
+      return slashed ? pathname.slice(0, -1) : undefined;
+  }
+}
+
 async function render(request: Request): Promise<Response> {
-  switch (new URL(request.url).pathname) {
+  const { pathname } = new URL(request.url);
+  const location = redirectTarget(pathname);
+  if (location) {
+    return new Response("page", { status: 301, headers: { location } });
+  }
+  switch (pathname) {
     case "/slow":
       console.log("RENDERING");
       await Bun.sleep(300);
@@ -39,12 +58,17 @@ const app = {
   adapterLogger: { info() {} },
   manifest: {
     base: process.env.FIXTURE_BASE ?? "/",
+    trailingSlash: process.env.FIXTURE_TRAILING_SLASH ?? "ignore",
     buildClientDir: pathToFileURL(`${root}/`),
     buildServerDir: pathToFileURL(`${root}/`),
   },
-  // Stands in for an on-demand route in base.test.ts.
+  // Stands in for the on-demand routes in the base and trailing-slash tests.
   match: (request: Request) =>
-    new URL(request.url).pathname.endsWith("/routed.txt") ? {} : undefined,
+    [process.env.FIXTURE_ROUTE, "/docs/routed.txt"].includes(
+      new URL(request.url).pathname
+    )
+      ? {}
+      : undefined,
   render,
 };
 
