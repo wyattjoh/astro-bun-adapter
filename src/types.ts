@@ -68,8 +68,11 @@ export interface ISRCache {
 /** An ISR request handler that takes a Request and cache key, returning a Response. */
 export interface ISRHandler {
   (request: Request, cacheKey: string): Promise<Response>;
-  /** Drain pending writes and flush cache state to disk. */
-  shutdown: () => Promise<void>;
+  /**
+   * Wait up to `renderWaitMs` for renders in progress, then drain pending
+   * writes and flush cache state to disk.
+   */
+  shutdown: (renderWaitMs?: number) => Promise<void>;
   /** Cache instance for on-demand expiration via `unstable_expirePath` / `unstable_expireAll`. */
   cache: ISRCache;
 }
