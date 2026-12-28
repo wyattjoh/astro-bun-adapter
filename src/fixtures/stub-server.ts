@@ -1,5 +1,6 @@
 // Runs server.ts in a process of its own, with the Astro app and the virtual
-// config stubbed, so shutdown.test.ts can send it real signals.
+// config stubbed, so shutdown.test.ts can send it real signals and base.test.ts
+// can set a base path, which server.ts reads once at import.
 import { pathToFileURL } from "node:url";
 
 const root = process.env.FIXTURE_DIR as string;
@@ -37,16 +38,18 @@ async function render(request: Request): Promise<Response> {
 const app = {
   adapterLogger: { info() {} },
   manifest: {
-    base: "/",
+    base: process.env.FIXTURE_BASE ?? "/",
     buildClientDir: pathToFileURL(`${root}/`),
     buildServerDir: pathToFileURL(`${root}/`),
   },
-  match: () => undefined,
+  // Stands in for an on-demand route in base.test.ts.
+  match: (request: Request) =>
+    new URL(request.url).pathname.endsWith("/routed.txt") ? {} : undefined,
   render,
 };
 
 Bun.plugin({
-  name: "shutdown-fixture",
+  name: "stub-server",
   setup(build) {
     const stub = (specifier: string, exports: Record<string, unknown>) =>
       build.module(specifier, () => ({ loader: "object", exports }));

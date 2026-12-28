@@ -69,6 +69,18 @@ export function computeImageEndpointPath(base: string, route: string): string {
   return `${baseWithoutTrailing}${routeWithLeadingSlash}`;
 }
 
+/**
+ * Remove `base` from a request pathname, matching whole segments. The static
+ * manifest is keyed without it. A pathname outside the base is unchanged.
+ */
+function stripBase(pathname: string, base: string): string {
+  const prefix = base.endsWith("/") ? base.slice(0, -1) : base;
+  if (pathname === prefix) return "/";
+  return pathname.startsWith(`${prefix}/`)
+    ? pathname.slice(prefix.length)
+    : pathname;
+}
+
 /** The first value of a comma-separated proxy header, if it has one. */
 function firstHeaderValue(request: Request, name: string): string | undefined {
   return request.headers.get(name)?.split(",")[0].trim() || undefined;
@@ -165,13 +177,7 @@ const imageEndpointPath = computeImageEndpointPath(base, imageEndpointRoute);
  * `localhost` on the default port, where this server is not listening.
  */
 async function prerenderedErrorPageFetch(url: string): Promise<Response> {
-  const basePath = base.endsWith("/") ? base.slice(0, -1) : base;
-  const { pathname } = new URL(url);
-  const meta = staticManifest.get(
-    pathname.startsWith(`${basePath}/`)
-      ? pathname.slice(basePath.length)
-      : pathname
-  );
+  const meta = staticManifest.get(stripBase(new URL(url).pathname, base));
   if (!meta) return new Response(null, { status: 404 });
 
   const headers = new Headers(meta.headers);
@@ -180,6 +186,23 @@ async function prerenderedErrorPageFetch(url: string): Promise<Response> {
     headers.delete(name);
   }
   return new Response(Bun.file(join(clientDir, meta.filePath)), { headers });
+}
+
+/**
+ * Find the static file for a decoded request pathname, with or without the base.
+ * A proxy may strip the base, so a public directory named like it can match the
+ * pathname as sent. Under the base that path belongs to a route if there is one.
+ */
+function findStaticFile(
+  request: Request,
+  pathname: string
+): ManifestEntry | undefined {
+  const strippedPath = stripBase(pathname, base);
+  const meta = staticManifest.get(strippedPath);
+  if (meta || strippedPath === pathname) return meta;
+
+  const asSent = staticManifest.get(pathname);
+  return asSent && !app.match(request) ? asSent : undefined;
 }
 
 /** SSR request handler. */
@@ -239,7 +262,7 @@ const server = Bun.serve({
     }
 
     if (request.method === "GET" || request.method === "HEAD") {
-      const meta = staticManifest.get(pathname);
+      const meta = findStaticFile(request, pathname);
 
       if (meta) {
         const headers = new Headers(meta.headers);
