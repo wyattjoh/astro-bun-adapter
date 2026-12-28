@@ -43,7 +43,7 @@ Source files in `src/`:
 - ISR checks policy before cloning, excludes event streams and limits the cache copy to `maxByteSize`. Every chunk (string, ArrayBuffer or view) is copied into bytes of its own, and a background refresh cancels the response branch nobody reads.
 - `/_astro/*` paths get immutable 1-year cache headers; everything else defaults to 24-hour must-revalidate (configurable via the `staticCacheControl` adapter option). Route-level `staticHeaders` take precedence over `staticCacheControl`.
 - ISR caching uses `s-maxage` / `stale-while-revalidate` from response `Cache-Control` headers, with background revalidation and request coalescing.
-- Requests with a non-empty query bypass page ISR before lookup and coalescing. Only the exact image endpoint uses normalized query keys. This keeps arbitrary queries out of the disk index and preserves pathname invalidation.
+- Requests with a non-empty query bypass page ISR before lookup and coalescing. Only the exact image endpoint uses normalized query keys. Page paths with an encoded `?` bypass too, because their decoded key could match an image key. This keeps arbitrary queries out of the disk index and preserves pathname invalidation.
 - ISR uses a two-tier cache — entries evicted from memory (L1) remain on disk (L2) and are loaded back on demand, so memory pressure doesn't lose cached data.
 - Background revalidation observes both the streaming response and the cache entry promises. Failed refreshes release the per-key lock for retry.
 - Each build writes a unique build ID; ISR cache directories are namespaced by build ID, and old build caches are vacuumed on startup.
