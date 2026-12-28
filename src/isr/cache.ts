@@ -210,8 +210,9 @@ export class PersistentLRUCache {
     }
   }
 
-  /** All keys known to the cache (both in-memory and on-disk). */
-  get keys(): ReadonlySet<string> {
+  /** All keys known to the cache (both in-memory and on-disk), once the index has loaded. */
+  async keys(): Promise<ReadonlySet<string>> {
+    if (this.ready !== true) await this.ready;
     return this.diskKeys;
   }
 
