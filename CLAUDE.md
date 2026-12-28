@@ -18,8 +18,6 @@ Astro adapter for Bun (`@wyattjoh/astro-bun-adapter`). Enables Astro SSR sites t
 
 Pre-commit hook (via Husky) runs lint, test, and typecheck automatically.
 
-CI checks the declared minimum Astro 7 version and the current compatible release with Bun 1.3.13 and latest. Keep the package ranges independent of the test matrix. When the user disables sessions, omit the session patch entirely so the same integration typechecks on earlier Astro 7 releases.
-
 ## Architecture
 
 Source files in `src/`:
@@ -36,6 +34,8 @@ Source files in `src/`:
 
 ## Key Design Decisions
 
+- CI checks the declared minimum and the newest compatible release of both Astro 6 and Astro 7 with Bun 1.3.13 and latest. Keep the package ranges independent of the test matrix. `src/ci.test.ts` fails when a major in the peer range is missing from the matrix.
+- When the user disables sessions, omit the session patch entirely so the same integration typechecks on Astro 6 and earlier Astro 7 releases.
 - Build hooks run under **Node**, so `manifest.ts` must use `node:` APIs, not Bun APIs.
 - Only `server.idleTimeout` and `server.maxRequestBodySize` pass through to `Bun.serve`. Validate them before serializing the virtual config. Preserve zero and leave omitted limits to Bun.
 - The runtime server uses the **Web-standard `App`** (not `NodeApp`) since Bun natively supports the Fetch API.
